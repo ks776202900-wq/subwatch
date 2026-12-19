@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Reminder Settings · SubWatch{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div>
+    <h2>Reminder Settings</h2>
+    <p class="muted sub-subtitle">Choose when and how SubWatch alerts you about renewals, trials, and overdue bills.</p>
+  </div>
+  <div class="actions">
+    <a class="btn small ghost" href="{{ url_for('notifications') }}">View Notifications</a>
+    <a class="btn small ghost" href="{{ url_for('dashboard') }}">← Back to Home</a>
+  </div>
+</div>
+
+<section class="panel og-settings-card">
+  <h3>Preferences</h3>
+  <form method="post" action="{{ url_for('reminders') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="og-settings-list">
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>Renewal reminder</strong>
+          <small class="muted">How many days before a renewal to notify you</small>
+        </div>
+        <div class="setting-control">
+          <input name="renewal_days_before" type="number" min="0" max="365" required value="{{ settings.renewal_days_before }}" aria-label="Default renewal reminder days before">
+          <span class="muted">days</span>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>Free trial warning</strong>
+          <small class="muted">Warn you before a free trial converts to paid</small>
+        </div>
+        <div class="setting-control">
+          <input name="trial_days_before" type="number" min="0" max="90" required value="{{ settings.trial_days_before }}" aria-label="Free trial warning days before">
+          <span class="muted">days</span>
+        </div>
+      </div>
+
+      <label class="setting-row toggle-row">
+        <div class="setting-info">
+          <strong>Weekly payment summary</strong>
+          <small class="muted">Show 7-day upcoming payment total on Home &amp; Notifications</small>
+        </div>
+        <span class="switch">
+          <input name="weekly_summary_enabled" type="checkbox" value="1" {{ 'checked' if settings.weekly_summary_enabled }}>
+          <span class="slider"></span>
+        </span>
+      </label>
+
+      <label class="setting-row toggle-row">
+        <div class="setting-info">
+          <strong>Overdue payment alerts</strong>
+          <small class="muted">Highlight missed manual renewals until marked paid</small>
+        </div>
+        <span class="switch">
+          <input name="overdue_alerts_enabled" type="checkbox" value="1" {{ 'checked' if settings.overdue_alerts_enabled }}>
+          <span class="slider"></span>
+        </span>
+      </label>
+    </div>
+    <div class="settings-actions">
+      <button class="btn" type="submit">Save settings</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

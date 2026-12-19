@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Log in · SubWatch{% endblock %}
+{% block content %}
+<section class="auth panel">
+  <h2>Log in</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    
+    <label>Email<input type="email" name="email" required></label>
+    <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+    <button class="btn" type="submit">Log in</button>
+  </form>
+  <p class="muted"><a href="{{ url_for('forgot_password') }}">Forgot password?</a></p>
+  <p class="muted">No account? <a href="{{ url_for('register') }}">Sign up</a></p>
+</section>
+{% endblock %}

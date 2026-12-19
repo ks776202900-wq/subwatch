@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Subscriptions · SubWatch{% endblock %}
+{% block content %}
+{% set e = edit %}
+<div class="section-head">
+  <div>
+    <h2>{{ 'Edit ' ~ e.name if e else 'Subscriptions' }}</h2>
+    <p class="muted sub-subtitle">{{ 'Update plan details, reminders, or trial dates.' if e else 'Add, filter, and manage all your recurring plans and free trials.' }}</p>
+  </div>
+  {% if not e %}<a class="btn small ghost" href="{{ url_for('dashboard') }}">← Back to Home</a>{% endif %}
+</div>
+
+<form class="panel sub-form-card" method="post" enctype="multipart/form-data" action="{{ url_for('edit_sub', sid=e.id) if e else url_for('add_sub') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h3 class="form-title">{{ 'Plan Details' if e else 'Add a New Subscription' }}</h3>
+  <div class="formgrid">
+    <label>Name<input name="name" placeholder="e.g. Netflix, Spotify" required value="{{ e.name if e }}"></label>
+    <label class="cat-field">Category
+      <div class="cat-row">
+        <select name="category">{% for c in categories %}<option {{ 'selected' if e and e.category == c }}>{{ c }}</option>{% endfor %}</select>
+        {% if rows is not none %}
+        <button type="button" class="btn small ghost cat-plus" id="toggleAddCat" title="Add category" aria-label="Add category" aria-expanded="false">+</button>
+        {% endif %}
+      </div>
+      {% if rows is not none %}
+      <div id="quickAddCat" class="quick-cat" hidden>
+        <input form="addCatForm" name="name" maxlength="40" placeholder="New category..." required>
+        <button form="addCatForm" class="btn small" type="submit">Add</button>
+      </div>
+      {% endif %}
+    </label>
+    <label>Price (₹)<input name="price" type="number" step="0.01" min="0" placeholder="0.00" required value="{{ e.price if e }}"></label>
+    <label>Billing
+      <select name="cycle"><option value="monthly" {{ 'selected' if e and e.cycle == 'monthly' }}>Monthly</option>
+      <option value="yearly" {{ 'selected' if e and e.cycle == 'yearly' }}>Yearly</option></select></label>
+    <label>Next payment<input name="next_payment" type="date" required value="{{ e.next_payment if e }}"></label>
+  </div>
+  <div id="moreFields" class="more-fields" {{ '' if e else 'hidden' }}>
+    <div class="advanced-grid">
+      <label>Payment method (nickname only)<input name="payment_method" placeholder="e.g. UPI, HDFC Millennia" value="{{ e.payment_method if e }}"></label>
+      <label>Notes<input name="notes" value="{{ e.notes if e }}"></label>
+      <label>Logo (optional)<input name="logo" type="file" accept=".png,.jpg,.jpeg,.webp,.gif"></label>
+      <label>Custom reminder (days before)<input name="reminder_days" type="number" min="0" max="365" placeholder="Default" value="{{ e.reminder_days if e and e.reminder_days is not none }}"></label>
+      <label>Trial end date (if free trial)<input name="trial_end" type="date" value="{{ e.trial_end if e }}"></label>
+      <label>Expires on (optional)<input name="expires_on" type="date" value="{{ e.expires_on if e }}"></label>
+      <label class="check-row"><input name="is_trial" type="checkbox" value="1" {{ 'checked' if e and e.is_trial }}> Free trial</label>
+      <label class="check-row"><input name="auto_renew" type="checkbox" value="1" {{ 'checked' if e and e.auto_renew }}> Auto-renew</label>
+    </div>
+  </div>
+  <div class="form-footer">
+    <button type="button" class="btn small ghost" id="toggleMoreFields" aria-expanded="{{ 'true' if e else 'false' }}" aria-controls="moreFields">
+      {{ 'Hide trial & alerts ▴' if e else 'Trial, alerts & logo ▾' }}
+    </button>
+    <button class="btn" type="submit">{{ 'Save changes' if e else 'Add subscription' }}</button>
+    {% if e %}<a class="btn ghost" href="{{ url_for('subscriptions') }}">Cancel</a>{% endif %}
+  </div>
+</form>
+
+{% if rows is not none %}
+<form id="addCatForm" method="post" action="{{ url_for('add_category') }}" hidden>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+</form>
+
+{% set has_filter = filters.q or filters.category or filters.cycle or filters.status or filters.min_price or filters.max_price or (filters.sort and filters.sort != 'next_payment') %}
+<details class="panel filter-panel" {{ 'open' if has_filter }}>
+  <summary class="filter-summary">
+    <span class="filter-title">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+      <span>Filter &amp; Sort</span>
+      {% if has_filter %}<span class="badge trial">Active</span>{% endif %}
+    </span>
+    <span class="muted filter-hint">Search, category, cycle, status, price &amp; sort</span>
+  </summary>
+  <form class="formgrid filter-form" method="get" action="{{ url_for('subscriptions') }}">
+    <label>Search name<input name="q" placeholder="Search..." value="{{ filters.q }}"></label>
+    <label>Category
+      <select name="category">
+        <option value="">All categories</option>
+        {% for c in categories %}<option value="{{ c }}" {{ 'selected' if filters.category == c }}>{{ c }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Billing cycle
+      <select name="cycle">
+        <option value="">All</option>
+        <option value="monthly" {{ 'selected' if filters.cycle == 'monthly' }}>Monthly</option>
+        <option value="yearly" {{ 'selected' if filters.cycle == 'yearly' }}>Yearly</option>
+      </select>
+    </label>
+    <label>Status
+      <select name="status">
+        <option value="">All</option>
+        <option value="active" {{ 'selected' if filters.status == 'active' }}>Active</option>
+        <option value="paused" {{ 'selected' if filters.status == 'paused' }}>Paused</option>
+        <option value="cancelled" {{ 'selected' if filters.status == 'cancelled' }}>Cancelled</option>
+      </select>
+    </label>
+    <label>Min price (₹)<input name="min_price" type="number" step="0.01" min="0" value="{{ filters.min_price }}"></label>
+    <label>Max price (₹)<input name="max_price" type="number" step="0.01" min="0" value="{{ filters.max_price }}"></label>
+    <label>Sort by
+      <select name="sort">
+        <option value="next_payment" {{ 'selected' if filters.sort == 'next_payment' }}>Renewal date</option>
+        <option value="price_asc" {{ 'selected' if filters.sort == 'price_asc' }}>Price (low to high)</option>
+        <option value="price_desc" {{ 'selected' if filters.sort == 'price_desc' }}>Price (high to low)</option>
+        <option value="name_asc" {{ 'selected' if filters.sort == 'name_asc' }}>Name (A–Z)</option>
+        <option value="name_desc" {{ 'selected' if filters.sort == 'name_desc' }}>Name (Z–A)</option>
+      </select>
+    </label>
+    <div>
+      <button class="btn small" type="submit">Apply</button>
+      <a class="btn small ghost" href="{{ url_for('subscriptions') }}">Reset</a>
+    </div>
+  </form>
+</details>
+
+  {% if rows %}
+  <div class="tablewrap"><table>
+    <thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Per month</th><th>Next payment</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr class="{{ 'overdue' if r.s.status == 'active' and r.days < 0 else ('soon' if r.s.status == 'active' and r.days <= 7) }}">
+      <td>
+        <div class="sub-head">
+          {% if r.s.logo %}
+          <img class="sub-logo" src="{{ url_for('static', filename='images/logos/' ~ r.s.logo) }}" alt="{{ r.s.name }} logo">
+          {% endif %}
+          <div>
+            <strong>{{ r.s.name }}</strong>
+            <span class="badge {{ r.s.status }}">{{ r.s.status|capitalize }}</span>
+            {% if r.s.status == 'active' and r.days < 0 %}<span class="badge overdue">Overdue</span>{% endif %}
+            {% if r.trial %}<span class="badge trial">{{ r.trial.label }}</span>{% endif %}
+            {% if r.s.expires_on %}<span class="badge expiring">Expires {{ r.s.expires_on }}</span>{% endif %}
+            {% if r.s.payment_method %}<br><small class="muted">Paid via: {{ r.s.payment_method }}</small>{% endif %}
+            {% if r.s.notes %}<br><small class="muted">{{ r.s.notes }}</small>{% endif %}
+          </div>
+        </div>
+      </td>
+      <td>{{ r.s.category }}</td>
+      <td class="nowrap">₹{{ '%.2f'|format(r.s.price) }} <span class="muted">/ {{ 'mo' if r.s.cycle == 'monthly' else 'yr' }}</span></td>
+      <td class="nowrap">₹{{ '%.2f'|format(r.monthly) }}</td>
+      <td class="nowrap">
+        {{ r.s.next_payment }}
+        {% if r.s.status == 'active' %}
+        <br><small class="{{ 'text-danger' if r.days < 0 else 'muted' }}">{{ r.countdown.label }}</small>
+        {% endif %}
+      </td>
+      <td class="actions-cell">
+        <div class="actions">
+          {% if r.s.status == 'active' and r.days <= 0 %}
+          <form method="post" action="{{ url_for('mark_sub_paid', sid=r.s.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn small" type="submit">Mark paid</button>
+          </form>
+          {% endif %}
+          <a class="btn small ghost" href="{{ url_for('edit_sub', sid=r.s.id) }}">Edit</a>
+          <a class="btn small ghost" href="{{ url_for('sub_payments', sid=r.s.id) }}">History</a>
+          {% if r.s.status == 'active' %}
+          <form method="post" action="{{ url_for('set_sub_status', sid=r.s.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="paused">
+            <button class="btn small warn" type="submit">Pause</button>
+          </form>
+          {% else %}
+          <form method="post" action="{{ url_for('set_sub_status', sid=r.s.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="active">
+            <button class="btn small" type="submit">Resume</button>
+          </form>
+          {% endif %}
+          {% if r.s.status != 'cancelled' %}
+          <form method="post" action="{{ url_for('set_sub_status', sid=r.s.id) }}" data-confirm="Mark {{ r.s.name }} as cancelled?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="cancelled">
+            <button class="btn small ghost" type="submit">Cancel</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('delete_sub', sid=r.s.id) }}" data-confirm="Delete {{ r.s.name }}?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn small danger" type="submit">Delete</button></form>
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="muted">No matching subscriptions found.</p>{% endif %}
+{% endif %}
+{% endblock %}

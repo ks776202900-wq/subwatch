@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Notifications · SubWatch{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div>
+    <h2>Notifications</h2>
+    <p class="muted sub-subtitle">All your overdue payments, free trial warnings, and upcoming renewal alerts.</p>
+  </div>
+  <div class="actions">
+    <a class="btn small ghost" href="{{ url_for('dashboard') }}">← Back to Home</a>
+  </div>
+</div>
+
+<section class="panel notif-feed-card">
+  <div class="section-head">
+    <h3>Active Alerts</h3>
+    <span class="badge {{ 'overdue' if alerts.total_alerts else 'active' }}">
+      {{ alerts.total_alerts }} active
+    </span>
+  </div>
+
+  {% if alerts.overdue_alerts or alerts.trial_warnings or alerts.expiring_notifications or alerts.renewal_reminders %}
+  <div class="og-feed">
+    {% if alerts.overdue_alerts %}
+    <div class="feed-group-title">Overdue Payment Indicators</div>
+    {% for item in alerts.overdue_alerts %}
+    <div class="og-notif overdue">
+      <span class="og-dot overdue"></span>
+      <div class="og-body">
+        <strong>{{ item.sub.name }} · {{ item.countdown.label }}</strong>
+        <small class="muted">Due {{ item.sub.next_payment }} · ₹{{ '%.2f'|format(item.sub.price) }}</small>
+      </div>
+      <form method="post" action="{{ url_for('mark_sub_paid', sid=item.sub.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn small" type="submit">Mark paid</button>
+      </form>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if alerts.trial_warnings %}
+    <div class="feed-group-title">Free Trial Expiry Warnings</div>
+    {% for tw in alerts.trial_warnings %}
+    <div class="og-notif trial">
+      <span class="og-dot trial"></span>
+      <div class="og-body">
+        <strong>{{ tw.sub.name }} · {{ tw.trial.label }}</strong>
+        <small class="muted">Ends {{ tw.trial.date }} · converts to ₹{{ '%.2f'|format(tw.sub.price) }}/{{ 'mo' if tw.sub.cycle == 'monthly' else 'yr' }}</small>
+      </div>
+      <a class="btn small ghost" href="{{ url_for('edit_sub', sid=tw.sub.id) }}">Manage</a>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if alerts.expiring_notifications %}
+    <div class="feed-group-title">Expiring Subscription Notifications</div>
+    {% for ex in alerts.expiring_notifications %}
+    <div class="og-notif expiring">
+      <span class="og-dot expiring"></span>
+      <div class="og-body">
+        <strong>{{ ex.sub.name }} · {{ ex.reason }}</strong>
+        <small class="muted">{{ 'Today' if ex.days == 0 else 'In ' ~ ex.days ~ ' days' }} ({{ ex.date }})</small>
+      </div>
+      <a class="btn small ghost" href="{{ url_for('edit_sub', sid=ex.sub.id) }}">View</a>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if alerts.renewal_reminders %}
+    <div class="feed-group-title">Renewal Reminders</div>
+    {% for r in alerts.renewal_reminders %}
+    <div class="og-notif renewal">
+      <span class="og-dot renewal"></span>
+      <div class="og-body">
+        <strong>{{ r.sub.name }} · {{ r.countdown.label }}</strong>
+        <small class="muted">{{ r.sub.next_payment }} · ₹{{ '%.2f'|format(r.sub.price) }} ({{ r.lead }}d lead)</small>
+      </div>
+      {% if r.days == 0 %}
+      <form method="post" action="{{ url_for('mark_sub_paid', sid=r.sub.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn small" type="submit">Mark paid</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p class="muted">You're all caught up! No urgent notifications right now.</p>
+  </div>
+  {% endif %}
+
+  {% if alerts.weekly_summary.enabled %}
+  <div class="weekly-bar">
+    <span><strong>Weekly Upcoming-Payment Summary (Next 7 days):</strong> {{ alerts.weekly_summary.count }} due · ₹{{ '%.2f'|format(alerts.weekly_summary.total) }}</span>
+    {% if alerts.weekly_summary['items'] %}
+    <small class="muted">
+      {% for w in alerts.weekly_summary['items'] %}{{ w.sub.name }} (₹{{ '%.0f'|format(w.sub.price) }}){{ ', ' if not loop.last }}{% endfor %}
+    </small>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

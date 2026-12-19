@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Analytics &amp; Spending Intelligence · SubWatch{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div>
+    <h2>Analytics &amp; Spending Intelligence</h2>
+    <p class="muted sub-subtitle">Visual breakdown of your category spend, top plans, and 6-month cashflow forecast.</p>
+  </div>
+  <a class="btn small ghost" href="{{ url_for('dashboard') }}">← Back to Home</a>
+</div>
+
+<p id="empty" class="panel muted" hidden>No subscriptions yet. <a href="{{ url_for('subscriptions') }}">Add a subscription</a> to see analytics charts and spending intelligence.</p>
+
+<section id="intel" hidden>
+  <div class="stats" id="intelCards"></div>
+  <div class="panel insight-panel">
+    <h3>Spending Intelligence Insights</h3>
+    <ul id="insightList" class="insight-list"></ul>
+  </div>
+</section>
+
+<section id="charts" class="charts">
+  <div class="panel chart-card">
+    <div class="section-head">
+      <h3>Monthly cost by category</h3>
+      <span class="badge trial">Distribution</span>
+    </div>
+    <div class="chart-canvas-wrap tall"><canvas id="catChart"></canvas></div>
+  </div>
+  <div class="panel chart-card">
+    <div class="section-head">
+      <h3>Most expensive per month</h3>
+      <span class="badge upcoming">Top plans</span>
+    </div>
+    <div class="chart-canvas-wrap tall"><canvas id="topChart"></canvas></div>
+  </div>
+  <div class="panel wide chart-card">
+    <div class="section-head">
+      <h3>Payments due, next 6 months</h3>
+      <span class="badge active">6-month forecast</span>
+    </div>
+    <div class="chart-canvas-wrap tall"><canvas id="monthChart"></canvas></div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+Chart.defaults.font.family = '"Plus Jakarta Sans", system-ui, sans-serif';
+Chart.defaults.color = "#64748B";
+
+const tooltipTheme = {
+  backgroundColor: "#0F172A",
+  titleColor: "#F8FAFC",
+  bodyColor: "#E2E8F0",
+  padding: 10,
+  cornerRadius: 10,
+  displayColors: true
+};
+
+fetch("/api/analytics").then(r => r.json()).then(d => {
+  const intel = d.intelligence;
+  if (!d.top.length && (!intel || (intel.paused_savings === 0 && intel.paid_all_time === 0))) {
+    document.getElementById("empty").hidden = false;
+    document.getElementById("charts").style.display = "none";
+    return;
+  }
+  if (intel) {
+    document.getElementById("intel").hidden = false;
+    const cards = [
+      {label: "Monthly / Yearly Run Rate", val: `₹${intel.monthly_total.toFixed(2)} / mo`, sub: `₹${intel.yearly_total.toFixed(2)} / yr`, cls: "stat-teal"},
+      {label: "Average per Active Sub", val: `₹${intel.avg_monthly.toFixed(2)}`, sub: `${intel.active_count} active · ${intel.paused_count} paused`, cls: "stat-amber"},
+      {label: "Top Category", val: intel.top_category ? intel.top_category.name : "—", sub: intel.top_category ? `${intel.top_category.pct}% (₹${intel.top_category.amount.toFixed(2)}/mo)` : "No active spend", cls: ""},
+      {label: "Saved from Paused/Cancelled", val: `₹${intel.paused_savings.toFixed(2)} / mo`, sub: `Paid last 30d: ₹${intel.paid_last_30.toFixed(2)}`, cls: "stat-green"}
+    ];
+    document.getElementById("intelCards").innerHTML = cards.map(c =>
+      `<div class="panel stat-card ${c.cls}"><span class="muted">${c.label}</span><strong>${c.val}</strong><small class="muted">${c.sub}</small></div>`
+    ).join("");
+    document.getElementById("insightList").innerHTML = intel.insights.map(txt => `<li>${txt}</li>`).join("");
+  }
+  if (!d.top.length) {
+    document.getElementById("charts").style.display = "none";
+    return;
+  }
+
+  const palette = ["#4F46E5", "#06B6D4", "#10B981", "#8B5CF6", "#F59E0B", "#EC4899", "#3B82F6", "#14B8A6"];
+
+  new Chart(catChart, {
+    type: "doughnut",
+    data: {
+      labels: Object.keys(d.categories),
+      datasets: [{
+        data: Object.values(d.categories),
+        backgroundColor: palette,
+        borderColor: "#FFFFFF",
+        borderWidth: 3,
+        hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: "66%",
+      plugins: {
+        legend: { position: "bottom", labels: { usePointStyle: true, padding: 16 } },
+        tooltip: { ...tooltipTheme, callbacks: { label: ctx => ` ${ctx.label}: ₹${Number(ctx.raw).toFixed(2)}/mo` } }
+      }
+    }
+  });
+
+  const topCtx = document.getElementById("topChart").getContext("2d");
+  const topGrad = topCtx.createLinearGradient(0, 0, 360, 0);
+  topGrad.addColorStop(0, "#4F46E5");
+  topGrad.addColorStop(1, "#06B6D4");
+
+  new Chart(topCtx, {
+    type: "bar",
+    data: {
+      labels: d.top.map(t => t.name),
+      datasets: [{
+        label: "₹ per month",
+        data: d.top.map(t => t.monthly),
+        backgroundColor: topGrad,
+        borderRadius: 8,
+        barThickness: 22
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { ...tooltipTheme, callbacks: { label: ctx => ` ₹${Number(ctx.raw).toFixed(2)} / month` } }
+      },
+      scales: {
+        x: { grid: { color: "#F1F5F9" }, ticks: { callback: v => `₹${v}` } },
+        y: { grid: { display: false } }
+      }
+    }
+  });
+
+  const mCtx = document.getElementById("monthChart").getContext("2d");
+  const mGrad = mCtx.createLinearGradient(0, 0, 0, 260);
+  mGrad.addColorStop(0, "#4F46E5");
+  mGrad.addColorStop(1, "#06B6D4");
+
+  new Chart(mCtx, {
+    type: "bar",
+    data: {
+      labels: d.months,
+      datasets: [
+        {
+          label: "₹ due",
+          data: d.totals,
+          backgroundColor: mGrad,
+          borderRadius: 10,
+          maxBarThickness: 54,
+          order: 2
+        },
+        {
+          label: "Trend",
+          data: d.totals,
+          type: "line",
+          borderColor: "#10B981",
+          backgroundColor: "#10B981",
+          borderWidth: 2.5,
+          tension: 0.35,
+          pointRadius: 4,
+          pointBackgroundColor: "#FFFFFF",
+          pointBorderWidth: 2,
+          order: 1
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "top", align: "end", labels: { usePointStyle: true } },
+        tooltip: { ...tooltipTheme, callbacks: { label: ctx => ` ${ctx.dataset.label}: ₹${Number(ctx.raw).toFixed(2)}` } }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, grid: { color: "#F1F5F9" }, ticks: { callback: v => `₹${v}` } }
+      }
+    }
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Calendar · SubWatch{% endblock %}
+{% block content %}
+<div class="section-head cal-top">
+  <div>
+    <h2>Renewal Calendar · {{ cal.month_name }}</h2>
+    <p class="muted sub-subtitle">Click any day to inspect renewals, filter by event type, or jump to any month.</p>
+  </div>
+  <div class="cal-nav">
+    <a class="btn small ghost" href="{{ url_for('calendar_view', month=cal.prev_month) }}">← Prev</a>
+    <a class="btn small ghost" href="{{ url_for('calendar_view') }}">Today</a>
+    <a class="btn small ghost" href="{{ url_for('calendar_view', month=cal.next_month) }}">Next →</a>
+    <form class="cal-jump" method="get" action="{{ url_for('calendar_view') }}">
+      <input type="month" name="month" value="{{ '%04d-%02d'|format(cal.year, cal.month) }}" onchange="this.form.submit()" aria-label="Jump to month">
+    </form>
+    <a class="btn small" href="{{ url_for('timeline_view') }}">Timeline</a>
+  </div>
+</div>
+
+<section class="cal-kpis">
+  <div class="panel kpi-accent">
+    <span class="muted">Scheduled this month</span>
+    <strong>₹{{ '%.2f'|format(cal.month_total) }}</strong>
+  </div>
+  <div class="panel">
+    <span class="muted">Events in {{ cal.month_name }}</span>
+    <strong>{{ cal.events|length }}</strong>
+  </div>
+  <div class="panel cal-legend-card">
+    <span class="muted">Filter by type</span>
+    <div class="filter-tabs cal-filters" role="tablist" aria-label="Filter calendar events">
+      <button class="tab-btn active" type="button" data-cal-filter="all">All</button>
+      <button class="tab-btn" type="button" data-cal-filter="renewal">Renewal</button>
+      <button class="tab-btn" type="button" data-cal-filter="trial">Trial</button>
+      <button class="tab-btn" type="button" data-cal-filter="expiring">Expiring</button>
+      <button class="tab-btn" type="button" data-cal-filter="overdue">Overdue</button>
+    </div>
+  </div>
+</section>
+
+<div class="cal-wrap panel">
+  <div class="cal-grid cal-head">
+    <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+  </div>
+  {% for week in cal.weeks %}
+  <div class="cal-grid">
+    {% for cell in week %}
+    <div class="cal-cell {{ 'out' if not cell.in_month }} {{ 'today' if cell.is_today }} {{ 'weekend' if loop.index0 >= 5 }} {{ 'has-events' if cell.events }}"
+         data-date="{{ cell.date }}" tabindex="0" role="button" aria-label="Select {{ cell.date }}">
+      <div class="cal-day-row">
+        <span class="cal-day">{{ cell.day }}</span>
+        {% if cell.is_today %}<span class="today-pill">Today</span>{% endif %}
+      </div>
+      {% for ev in cell.events %}
+      <div class="cal-ev {{ ev.kind }}"
+           data-kind="{{ ev.kind }}"
+           data-name="{{ ev.sub.name }}"
+           data-category="{{ ev.sub.category }}"
+           data-cycle="{{ ev.sub.cycle }}"
+           data-amount="{{ '%.2f'|format(ev.amount) if ev.amount is not none else '' }}"
+           data-edit-url="{{ url_for('edit_sub', sid=ev.sub.id) }}"
+           data-history-url="{{ url_for('sub_payments', sid=ev.sub.id) }}"
+           title="{{ ev.label }}">
+        <span>{{ ev.label }}</span>
+        {% if ev.amount is not none and ev.amount > 0 %}
+        <small>₹{{ '%.0f'|format(ev.amount) }}</small>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+
+<section class="panel day-inspector" id="dayInspector" hidden>
+  <div class="section-head">
+    <h3 id="inspectorTitle">Selected Day</h3>
+    <button class="btn small ghost" type="button" id="closeInspector">Clear</button>
+  </div>
+  <div id="inspectorBody" class="clean-list"></div>
+</section>
+
+<section class="panel">
+  <div class="section-head">
+    <h3>Upcoming &amp; Scheduled Events in {{ cal.month_name }}</h3>
+    <a class="btn small ghost" href="{{ url_for('subscriptions') }}">+ Add subscription</a>
+  </div>
+  {% if cal.events %}
+  <div class="clean-list" id="calEventList">
+    {% for ev in cal.events %}
+    <div class="clean-row {{ 'overdue' if ev.kind == 'overdue' else ('soon' if ev.kind in ('trial', 'expiring')) }}" data-kind="{{ ev.kind }}">
+      <div class="row-main">
+        <strong>{{ ev.sub.name }}</strong>
+        <span class="badge {{ ev.kind }}">{{ ev.kind|capitalize }}</span>
+        <span class="muted">{{ ev.date }} · {{ ev.sub.category }}</span>
+      </div>
+      <div class="row-side actions">
+        {% if ev.amount is not none and ev.amount > 0 %}
+        <strong>₹{{ '%.2f'|format(ev.amount) }}</strong>
+        {% else %}
+        <span class="muted">{{ ev.label }}</span>
+        {% endif %}
+        <a class="btn small ghost" href="{{ url_for('edit_sub', sid=ev.sub.id) }}">Edit</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p class="muted">No renewals, trial expirations, or expiring subscriptions in {{ cal.month_name }}.</p>
+    <a class="btn small" href="{{ url_for('subscriptions') }}">Add a subscription</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+// Filter calendar chips & event list
+document.querySelectorAll("[data-cal-filter]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-cal-filter]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const kind = btn.dataset.calFilter;
+    document.querySelectorAll(".cal-ev[data-kind]").forEach(ev => {
+      ev.style.display = (kind === "all" || ev.dataset.kind === kind) ? "flex" : "none";
+    });
+    document.querySelectorAll("#calEventList .clean-row").forEach(row => {
+      row.style.display = (kind === "all" || row.dataset.kind === kind) ? "flex" : "none";
+    });
+  });
+});
+
+// Interactive day inspector
+const inspector = document.getElementById("dayInspector");
+const inspectorTitle = document.getElementById("inspectorTitle");
+const inspectorBody = document.getElementById("inspectorBody");
+document.getElementById("closeInspector").addEventListener("click", () => {
+  inspector.hidden = true;
+  document.querySelectorAll(".cal-cell.selected").forEach(c => c.classList.remove("selected"));
+});
+
+document.querySelectorAll(".cal-cell[data-date]").forEach(cell => {
+  const selectDay = () => {
+    document.querySelectorAll(".cal-cell.selected").forEach(c => c.classList.remove("selected"));
+    cell.classList.add("selected");
+    const evs = [...cell.querySelectorAll(".cal-ev")].filter(e => e.style.display !== "none");
+    inspectorTitle.textContent = `Schedule for ${cell.dataset.date}`;
+    if (!evs.length) {
+      inspectorBody.innerHTML = `<p class="muted">No events scheduled on ${cell.dataset.date}.</p>`;
+    } else {
+      inspectorBody.innerHTML = evs.map(e => `
+        <div class="clean-row ${e.dataset.kind === 'overdue' ? 'overdue' : 'soon'}">
+          <div class="row-main">
+            <strong>${e.dataset.name}</strong>
+            <span class="badge ${e.dataset.kind}">${e.dataset.kind}</span>
+            <small class="muted">${e.dataset.category} · ${e.dataset.cycle}</small>
+          </div>
+          <div class="row-side actions">
+            ${e.dataset.amount && parseFloat(e.dataset.amount) > 0 ? `<strong>₹${e.dataset.amount}</strong>` : ""}
+            <a class="btn small ghost" href="${e.dataset.editUrl}">Edit</a>
+            <a class="btn small ghost" href="${e.dataset.historyUrl}">History</a>
+          </div>
+        </div>
+      `).join("");
+    }
+    inspector.hidden = false;
+  };
+  cell.addEventListener("click", selectDay);
+  cell.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectDay(); } });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Renewal Timeline · SubWatch{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h2>Renewal Timeline</h2>
+  <a class="btn small ghost" href="{{ url_for('calendar_view') }}">Monthly calendar</a>
+</div>
+<p class="muted">Past recorded payments and upcoming renewals over the next 60 days (as of {{ today }}).</p>
+
+<div class="timeline-cols">
+  <section class="panel">
+    <h3>Upcoming &amp; Overdue</h3>
+    {% if timeline.upcoming %}
+    <ul class="timeline">
+      {% for item in timeline.upcoming %}
+      <li class="tl-item {{ item.kind }}">
+        <div class="tl-date">{{ item.date }}</div>
+        <div class="tl-body">
+          <strong>{{ item.title }}</strong>
+          <span class="badge {{ item.kind }}">{{ item.kind|capitalize }}</span>
+          <div class="muted">{{ item.subtitle }}</div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No upcoming renewals in the next 60 days.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h3>Past Payments</h3>
+    {% if timeline.past %}
+    <ul class="timeline">
+      {% for item in timeline.past %}
+      <li class="tl-item paid">
+        <div class="tl-date">{{ item.date }}</div>
+        <div class="tl-body">
+          <strong>{{ item.title }}</strong>
+          <span class="badge active">Paid</span>
+          <div class="muted">{{ item.subtitle }}</div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No past payments recorded yet. Use <b>History</b> or <b>Mark paid</b> on a subscription to log payments.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

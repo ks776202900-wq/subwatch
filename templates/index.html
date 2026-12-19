@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Know what you pay for, before it renews.</h1>
+  <p>SubWatch keeps every subscription, price, and renewal date in one place, so nothing charges you by surprise.</p>
+  {% if session.user_id %}
+  <a class="btn" href="{{ url_for('dashboard') }}">Go to Dashboard</a>
+  {% else %}
+  <a class="btn" href="{{ url_for('register') }}">Start tracking free</a>
+  {% endif %}
+  <div class="ticker" aria-hidden="true">
+    <span>Streaming</span><span>Music</span><span>Cloud storage</span><span>Software</span><span>News</span><span>Fitness</span>
+  </div>
+</section>
+<section class="grid3">
+  <div class="panel"><h3>See your total</h3><p>Monthly and yearly spend, calculated for you.</p></div>
+  <div class="panel"><h3>Catch renewals</h3><p>Upcoming payments are flagged 30 days ahead.</p></div>
+  <div class="panel"><h3>Find what to cut</h3><p>Charts show which categories cost the most.</p></div>
+</section>
+{% endblock %}
