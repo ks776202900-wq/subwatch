@@ -196,3 +196,41 @@ class SubWatchFeaturesTestCase(unittest.TestCase):
         spend_data = spend_resp.get_json()
         self.assertTrue(any(a["url"] == "/analytics" for a in spend_data["actions"]))
         self.assertFalse(any(a["url"] == "/calendar" for a in spend_data["actions"]))
+
+    def test_savings_budget_simulator_and_csv_export(self):
+        today = date.today().isoformat()
+        self._add_sub(name="Netflix", category="Entertainment", price="649", cycle="monthly", next_payment=today)
+        self._add_sub(name="Spotify", category="Music", price="119", cycle="monthly", next_payment=today)
+
+        sav_html = self.client.get("/savings").get_data(as_text=True)
+        self.assertIn("Savings Simulator &amp; Budget Guard", sav_html)
+        token = extract_csrf(sav_html)
+
+        # Set a monthly budget of 500 -> should show Over by ₹268.00
+        resp = self.client.post(
+            "/savings",
+            data={"csrf_token": token, "monthly_budget": "500"},
+            follow_redirects=True,
+        )
+        body = resp.get_data(as_text=True)
+        self.assertIn("Monthly budget updated.", body)
+        self.assertIn("Over by ₹268.00", body)
+
+        # Apply simulator pause on Netflix (id 1)
+        token = extract_csrf(body)
+        apply_resp = self.client.post(
+            "/savings/apply",
+            data={"csrf_token": token, "sub_ids": ["1"]},
+            follow_redirects=True,
+        )
+        apply_body = apply_resp.get_data(as_text=True)
+        self.assertIn("Paused 1 subscription(s), saving ₹649.00/month.", apply_body)
+        self.assertIn("Under by ₹381.00", apply_body)
+
+        # Export CSV
+        csv_resp = self.client.get("/export/subscriptions.csv")
+        self.assertEqual(csv_resp.status_code, 200)
+        self.assertIn("text/csv", csv_resp.content_type)
+        csv_text = csv_resp.get_data(as_text=True)
+        self.assertIn("Netflix,Entertainment,649.00", csv_text)
+        self.assertIn("Spotify,Music,119.00", csv_text)

@@ -64,7 +64,8 @@ def init_db():
             renewal_days_before INTEGER NOT NULL DEFAULT 7,
             trial_days_before INTEGER NOT NULL DEFAULT 3,
             weekly_summary_enabled INTEGER NOT NULL DEFAULT 1,
-            overdue_alerts_enabled INTEGER NOT NULL DEFAULT 1);
+            overdue_alerts_enabled INTEGER NOT NULL DEFAULT 1,
+            monthly_budget REAL);
         """)
         cols = {row["name"] for row in db.execute("PRAGMA table_info(subscriptions)").fetchall()}
         migrations = [
@@ -80,3 +81,6 @@ def init_db():
         for col, sql in migrations:
             if col not in cols:
                 db.execute(sql)
+        rcols = {row["name"] for row in db.execute("PRAGMA table_info(reminder_settings)").fetchall()}
+        if "monthly_budget" not in rcols:
+            db.execute("ALTER TABLE reminder_settings ADD COLUMN monthly_budget REAL")

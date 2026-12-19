@@ -236,56 +236,8 @@
     {% endif %}
   </section>
 </div>
-
-<section class="panel dash-charts">
-  <div class="section-head">
-    <div>
-      <h3>Spending Snapshot</h3>
-      <small class="muted">See where your money goes by category and how much cash is due each month.</small>
-    </div>
-    <a class="btn small ghost" href="{{ url_for('analytics') }}">Full intelligence →</a>
-  </div>
-  <div class="charts dash-chart-grid">
-    <div class="chart-box">
-      <h4>Where your money goes (per month)</h4>
-      <div class="chart-canvas-wrap"><canvas id="dashCatChart"></canvas></div>
-    </div>
-    <div class="chart-box">
-      <h4>Upcoming cash needed (next 6 months)</h4>
-      <div class="chart-canvas-wrap"><canvas id="dashMonthChart"></canvas></div>
-    </div>
-  </div>
-</section>
-
-<section class="panel guide-strip">
-  <h3>How SubWatch works</h3>
-  <div class="guide-steps">
-    <div class="guide-step">
-      <span class="step-num">1</span>
-      <div>
-        <strong>Add your plans</strong>
-        <p class="muted">Enter any subscription, price, and next renewal date — or mark it as a Free Trial.</p>
-      </div>
-    </div>
-    <div class="guide-step">
-      <span class="step-num">2</span>
-      <div>
-        <strong>Get early alerts</strong>
-        <p class="muted">Customize lead days in Reminders to get warned before renewals, trials, or overdue bills.</p>
-      </div>
-    </div>
-    <div class="guide-step">
-      <span class="step-num">3</span>
-      <div>
-        <strong>Cut wasted spend</strong>
-        <p class="muted">Pause unused plans anytime and track your monthly savings and 6-month forecast.</p>
-      </div>
-    </div>
-  </div>
-</section>
 {% endblock %}
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
   // Live countdown timer for Next Renewal Spotlight
   document.querySelectorAll(".live-timer[data-target-date]").forEach(el => {
@@ -318,29 +270,6 @@
         else if (mode === "overdue") show = days < 0;
         row.style.display = show ? "flex" : "none";
       });
-    });
-  });
-
-  // Dashboard mini charts
-  Chart.defaults.font.family = '"Plus Jakarta Sans", system-ui, sans-serif';
-  Chart.defaults.color = "#64748B";
-  fetch("/api/analytics").then(r => r.json()).then(d => {
-    if (!d.top.length) return;
-    const colors = ["#4F46E5", "#06B6D4", "#10B981", "#8B5CF6", "#F59E0B", "#EC4899"];
-    const tip = { backgroundColor: "#0F172A", padding: 10, cornerRadius: 10 };
-    new Chart(dashCatChart, {
-      type: "doughnut",
-      data: { labels: Object.keys(d.categories), datasets: [{ data: Object.values(d.categories), backgroundColor: colors, borderColor: "#fff", borderWidth: 3, hoverOffset: 5 }] },
-      options: { responsive: true, maintainAspectRatio: false, cutout: "66%", plugins: { legend: { position: "bottom", labels: { usePointStyle: true, padding: 14 } }, tooltip: tip } }
-    });
-    const mCtx = document.getElementById("dashMonthChart").getContext("2d");
-    const grad = mCtx.createLinearGradient(0, 0, 0, 220);
-    grad.addColorStop(0, "#4F46E5");
-    grad.addColorStop(1, "#06B6D4");
-    new Chart(mCtx, {
-      type: "bar",
-      data: { labels: d.months, datasets: [{ label: "₹ due", data: d.totals, backgroundColor: grad, borderRadius: 8, maxBarThickness: 44 }] },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tip }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: "#F1F5F9" }, ticks: { callback: v => `₹${v}` } } } }
     });
   });
 </script>

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Help &amp; Guide · SubWatch{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div>
+    <h2>Help &amp; User Guide</h2>
+    <p class="muted sub-subtitle">Everything you need to know to get the most out of SubWatch.</p>
+  </div>
+  <a class="btn small ghost" href="{{ url_for('dashboard') }}">← Back to Home</a>
+</div>
+
+<section class="panel guide-strip" style="margin-bottom:1.25rem">
+  <h3>How SubWatch works</h3>
+  <div class="guide-steps">
+    <div class="guide-step">
+      <span class="step-num">1</span>
+      <div>
+        <strong>Add your plans</strong>
+        <p class="muted">Enter any subscription, price, and next renewal date — or mark it as a Free Trial.</p>
+      </div>
+    </div>
+    <div class="guide-step">
+      <span class="step-num">2</span>
+      <div>
+        <strong>Get early alerts</strong>
+        <p class="muted">Customize lead days in Reminder Settings to get warned before renewals, trials, or overdue bills.</p>
+      </div>
+    </div>
+    <div class="guide-step">
+      <span class="step-num">3</span>
+      <div>
+        <strong>Cut wasted spend</strong>
+        <p class="muted">Pause unused plans anytime, test cuts in Savings &amp; Budget, and track your 6-month forecast.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="help-grid">
+  <div class="panel">
+    <h3>Subscriptions &amp; Free Trials</h3>
+    <p class="muted">Add plans with Name, Category, Price, Billing cycle, and Next payment date. Click <strong>+</strong> beside Category to create custom categories, or click <strong>Trial, alerts &amp; logo ▾</strong> to track a free trial end date, custom reminder lead days, auto-renew, or logo.</p>
+    <a class="btn small ghost" href="{{ url_for('subscriptions') }}">Open Subscriptions</a>
+  </div>
+
+  <div class="panel">
+    <h3>Notifications &amp; Overdue Bills</h3>
+    <p class="muted">Click the bell icon in the top bar anytime to see overdue payments, free trial expiry warnings, expiring plans, and upcoming renewals. Manual-renewal plans past their due date show a 1-click <strong>Mark paid</strong> button.</p>
+    <a class="btn small ghost" href="{{ url_for('notifications') }}">View Notifications</a>
+  </div>
+
+  <div class="panel">
+    <h3>Calendar &amp; Timeline</h3>
+    <p class="muted">Use the <strong>Calendar</strong> to see renewals across any month and click any day cell to inspect details. Use <strong>Timeline</strong> to view your past recorded payments alongside the next 60 days of renewals.</p>
+    <div class="actions">
+      <a class="btn small ghost" href="{{ url_for('calendar_view') }}">Calendar</a>
+      <a class="btn small ghost" href="{{ url_for('timeline_view') }}">Timeline</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Savings, Budget &amp; Export</h3>
+    <p class="muted">Set a monthly spending cap in <strong>Savings &amp; Budget</strong>, simulate pausing plans to see your monthly and yearly savings before committing, and export all your subscriptions to CSV.</p>
+    <a class="btn small ghost" href="{{ url_for('savings') }}">Savings &amp; Budget</a>
+  </div>
+</section>
+
+<section class="panel" style="margin-top:1.25rem">
+  <h3>Helpful Tips for New Users</h3>
+  <ul class="insight-list">
+    <li><strong>Privacy first:</strong> For payment method, enter a nickname only (like <em>UPI</em> or <em>HDFC Millennia</em>) — never store real card numbers.</li>
+    <li><strong>Auto-renew vs. Manual:</strong> Leave <em>Auto-renew</em> unchecked if you want SubWatch to flag missed due dates as <em>Overdue</em> until you click <em>Mark paid</em>. Check <em>Auto-renew</em> if you want dates to roll forward automatically.</li>
+    <li><strong>Yearly plans in Monthly Spend:</strong> Your Monthly Spend card includes 1/12th of each yearly subscription so you can see your true monthly average.</li>
+    <li><strong>Need instant guidance?</strong> Click <strong>Ask Zuno</strong> in the bottom-right corner on any page and tell Zuno what you want to do!</li>
+  </ul>
+</section>
+{% endblock %}

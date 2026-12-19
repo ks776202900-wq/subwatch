@@ -1,3 +1,5 @@
+import csv
+import io
 import math
 import os
 import re
@@ -5,7 +7,7 @@ import sqlite3
 import uuid
 from datetime import date, datetime, timedelta
 from functools import wraps
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
+from flask import Flask, Response, render_template, request, redirect, url_for, session, flash, jsonify
 from flask_wtf.csrf import CSRFProtect
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -683,6 +685,110 @@ def api_notifications():
     for x in alerts["renewal_reminders"]:
         items.append({"kind": "upcoming", "badge": "Renewal", "name": x["sub"]["name"], "detail": f"{x['countdown']['label']} · ₹{x['sub']['price']:.2f}"})
     return jsonify(count=len(items), items=items)
+
+
+@app.route("/savings", methods=["GET", "POST"])
+@login_required
+def savings():
+    uid = session["user_id"]
+    if request.method == "POST":
+        raw_budget = request.form.get("monthly_budget", "").strip()
+        budget_val = None
+        if raw_budget:
+            try:
+                budget_val = float(raw_budget)
+                if not math.isfinite(budget_val) or budget_val <= 0:
+                    raise ValueError
+            except ValueError:
+                flash("Enter a valid monthly budget greater than 0, or leave blank to clear.", "error")
+                return redirect(url_for("savings"))
+        with get_db() as db:
+            db.execute(
+                """INSERT INTO reminder_settings(user_id, monthly_budget) VALUES(?,?)
+                   ON CONFLICT(user_id) DO UPDATE SET monthly_budget=excluded.monthly_budget""",
+                (uid, budget_val),
+            )
+        flash("Monthly budget updated." if budget_val else "Monthly budget cleared.", "ok")
+        return redirect(url_for("savings"))
+
+    with get_db() as db:
+        roll_forward(db, uid)
+        all_subs = db.execute("SELECT * FROM subscriptions WHERE user_id=? ORDER BY price DESC", (uid,)).fetchall()
+        settings = get_reminder_settings(db, uid)
+    active_subs = [
+        {"sub": s, "monthly": round(monthly_cost(s), 2)}
+        for s in all_subs if s["status"] == "active"
+    ]
+    active_subs.sort(key=lambda x: -x["monthly"])
+    monthly_total = round(sum(x["monthly"] for x in active_subs), 2)
+    paused_savings = round(sum(monthly_cost(s) for s in all_subs if s["status"] in ("paused", "cancelled")), 2)
+    budget = settings.get("monthly_budget")
+    return render_template(
+        "savings.html",
+        active_subs=active_subs,
+        monthly_total=monthly_total,
+        yearly_total=round(monthly_total * 12, 2),
+        paused_savings=paused_savings,
+        budget=budget,
+    )
+
+
+@app.route("/savings/apply", methods=["POST"])
+@login_required
+def apply_savings():
+    uid = session["user_id"]
+    raw_ids = request.form.getlist("sub_ids")
+    ids = []
+    for x in raw_ids:
+        try:
+            ids.append(int(x))
+        except ValueError:
+            pass
+    if not ids:
+        flash("Select at least one subscription to pause.", "error")
+        return redirect(url_for("savings"))
+    placeholders = ",".join("?" for _ in ids)
+    with get_db() as db:
+        rows = db.execute(
+            f"SELECT id, price, cycle FROM subscriptions WHERE user_id=? AND status='active' AND id IN ({placeholders})",
+            [uid, *ids],
+        ).fetchall()
+        if rows:
+            db.execute(
+                f"UPDATE subscriptions SET status='paused' WHERE user_id=? AND id IN ({placeholders})",
+                [uid, *ids],
+            )
+    saved = sum(monthly_cost(r) for r in rows)
+    flash(f"Paused {len(rows)} subscription(s), saving ₹{saved:.2f}/month.", "ok")
+    return redirect(url_for("savings"))
+
+
+@app.route("/help")
+@login_required
+def help_page():
+    return render_template("help.html")
+
+
+@app.route("/export/subscriptions.csv")
+@login_required
+def export_subscriptions_csv():
+    uid = session["user_id"]
+    with get_db() as db:
+        subs = db.execute("SELECT * FROM subscriptions WHERE user_id=? ORDER BY next_payment", (uid,)).fetchall()
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Name", "Category", "Price", "Cycle", "Monthly Cost", "Next Payment", "Status", "Payment Method", "Free Trial", "Trial End", "Notes"])
+    for s in subs:
+        writer.writerow([
+            s["name"], s["category"], f"{s['price']:.2f}", s["cycle"], f"{monthly_cost(s):.2f}",
+            s["next_payment"], s["status"], s["payment_method"], "Yes" if s["is_trial"] else "No",
+            s["trial_end"], s["notes"],
+        ])
+    return Response(
+        buf.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=subwatch-subscriptions.csv"},
+    )
 
 if __name__ == "__main__":
     app.run(debug=True)

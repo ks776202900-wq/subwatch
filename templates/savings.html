@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Savings &amp; Budget · SubWatch{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div>
+    <h2>Savings Simulator &amp; Budget Guard</h2>
+    <p class="muted sub-subtitle">Set a monthly spending cap, test pausing plans before committing, or export your data.</p>
+  </div>
+  <div class="actions">
+    <a class="btn small ghost" href="{{ url_for('export_subscriptions_csv') }}">Export CSV</a>
+    <a class="btn small ghost" href="{{ url_for('dashboard') }}">← Back to Home</a>
+  </div>
+</div>
+
+<section class="panel budget-card">
+  <div class="section-head">
+    <div>
+      <h3>Monthly Budget Guard</h3>
+      <small class="muted">Get a visual check on whether your active subscriptions fit your target budget.</small>
+    </div>
+    {% if budget %}
+    {% set over = monthly_total > budget %}
+    <span class="badge {{ 'overdue' if over else 'active' }}">
+      {{ 'Over by ₹' ~ '%.2f'|format(monthly_total - budget) if over else 'Under by ₹' ~ '%.2f'|format(budget - monthly_total) }}
+    </span>
+    {% endif %}
+  </div>
+
+  {% if budget %}
+  {% set pct = ((monthly_total / budget) * 100)|round(1) %}
+  <div class="budget-meta">
+    <span>Current: <strong>₹{{ '%.2f'|format(monthly_total) }}</strong></span>
+    <span>Target: <strong>₹{{ '%.2f'|format(budget) }}</strong> ({{ pct }}%)</span>
+  </div>
+  <div class="budget-track">
+    <div class="budget-fill {{ 'over' if monthly_total > budget }}" style="width: {{ [pct, 100]|min }}%"></div>
+  </div>
+  {% endif %}
+
+  <form class="budget-form" method="post" action="{{ url_for('savings') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Monthly budget target (₹)
+      <input name="monthly_budget" type="number" step="0.01" min="1" placeholder="e.g. 1000" value="{{ '%.2f'|format(budget) if budget else '' }}">
+    </label>
+    <button class="btn small" type="submit">{{ 'Update budget' if budget else 'Set budget' }}</button>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="section-head">
+    <div>
+      <h3>What-If Savings Simulator</h3>
+      <small class="muted">Check plans below to preview how much you would save—then apply in one click if you want.</small>
+    </div>
+    {% if paused_savings > 0 %}
+    <span class="badge active">Already saving ₹{{ '%.2f'|format(paused_savings) }}/mo</span>
+    {% endif %}
+  </div>
+
+  {% if active_subs %}
+  <div class="stats sim-stats" data-base-monthly="{{ monthly_total }}" data-budget="{{ budget if budget else '' }}">
+    <div class="panel stat-card stat-teal">
+      <span class="muted">Simulated monthly spend</span>
+      <strong id="simNewMonthly">₹{{ '%.2f'|format(monthly_total) }}</strong>
+      <small class="muted">Down from ₹{{ '%.2f'|format(monthly_total) }}</small>
+    </div>
+    <div class="panel stat-card stat-green">
+      <span class="muted">Monthly savings</span>
+      <strong id="simMonthlySaved">₹0.00</strong>
+      <small class="muted" id="simCountNote">0 plans selected</small>
+    </div>
+    <div class="panel stat-card stat-amber">
+      <span class="muted">Yearly savings</span>
+      <strong id="simYearlySaved">₹0.00</strong>
+      <small class="muted" id="simBudgetNote">Select plans below to simulate</small>
+    </div>
+  </div>
+
+  <form method="post" action="{{ url_for('apply_savings') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="clean-list">
+      {% for item in active_subs %}
+      <label class="clean-row sim-row">
+        <div class="row-main">
+          <input type="checkbox" name="sub_ids" value="{{ item.sub.id }}" data-monthly="{{ item.monthly }}" class="sim-check">
+          <strong>{{ item.sub.name }}</strong>
+          <small class="muted">{{ item.sub.category }} · {{ item.sub.cycle }}</small>
+        </div>
+        <div class="row-side">
+          <strong>₹{{ '%.2f'|format(item.monthly) }}/mo</strong>
+        </div>
+      </label>
+      {% endfor %}
+    </div>
+    <div class="settings-actions">
+      <button class="btn" type="submit" id="applySimBtn" disabled>Pause selected plans</button>
+    </div>
+  </form>
+  {% else %}
+  <div class="empty-state">
+    <p class="muted">No active subscriptions to simulate right now.</p>
+    <a class="btn small" href="{{ url_for('subscriptions') }}">Add a subscription</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+const simBox = document.querySelector(".sim-stats");
+if (simBox) {
+  const base = parseFloat(simBox.dataset.baseMonthly || "0");
+  const budget = simBox.dataset.budget ? parseFloat(simBox.dataset.budget) : null;
+  const checks = [...document.querySelectorAll(".sim-check")];
+  const newEl = document.getElementById("simNewMonthly");
+  const mSavedEl = document.getElementById("simMonthlySaved");
+  const ySavedEl = document.getElementById("simYearlySaved");
+  const countNote = document.getElementById("simCountNote");
+  const budgetNote = document.getElementById("simBudgetNote");
+  const applyBtn = document.getElementById("applySimBtn");
+
+  const recalc = () => {
+    let saved = 0, count = 0;
+    checks.forEach(c => {
+      if (c.checked) {
+        saved += parseFloat(c.dataset.monthly || "0");
+        count++;
+      }
+    });
+    const nextMonthly = Math.max(0, base - saved);
+    newEl.textContent = `₹${nextMonthly.toFixed(2)}`;
+    mSavedEl.textContent = `₹${saved.toFixed(2)}`;
+    ySavedEl.textContent = `₹${(saved * 12).toFixed(2)}`;
+    countNote.textContent = `${count} plan${count === 1 ? "" : "s"} selected`;
+    applyBtn.disabled = count === 0;
+    if (budget !== null) {
+      const diff = budget - nextMonthly;
+      budgetNote.textContent = diff >= 0 ? `Fits budget with ₹${diff.toFixed(2)}/mo spare` : `Still ₹${Math.abs(diff).toFixed(2)}/mo over budget`;
+    } else {
+      budgetNote.textContent = saved > 0 ? `Saves ₹${(saved * 12).toFixed(2)} over 12 months` : "Select plans below to simulate";
+    }
+  };
+  checks.forEach(c => c.addEventListener("change", recalc));
+}
+</script>
+{% endblock %}

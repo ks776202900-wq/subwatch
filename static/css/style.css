@@ -300,6 +300,19 @@ tbody tr:hover{background:#F8FAFC}
 .slider::before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .2s ease}
 .switch input:checked + .slider{background:var(--accent)}
 .switch input:checked + .slider::before{transform:translateX(20px)}
+.budget-card{margin-bottom:1.25rem}
+.budget-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;font-size:.88rem;margin-bottom:.4rem}
+.budget-track{height:12px;background:#E2E8F0;border-radius:999px;overflow:hidden;margin-bottom:1rem}
+.budget-fill{height:100%;background:linear-gradient(90deg,var(--ok),var(--accent2));border-radius:999px;transition:width .25s ease}
+.budget-fill.over{background:linear-gradient(90deg,var(--warn),var(--danger))}
+.budget-form{display:flex;flex-wrap:wrap;gap:.75rem;align-items:end;margin-top:.5rem}
+.budget-form label{margin-bottom:0;flex:1 1 220px}
+.sim-stats{margin:.75rem 0 1rem}
+.sim-row{cursor:pointer;flex-direction:row!important;margin:0}
+.sim-check{width:18px;height:18px;accent-color:var(--accent);margin:0;flex-shrink:0}
+.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}
+.help-grid h3{margin-top:0;margin-bottom:.4rem}
+.help-grid p{margin:0 0 .85rem;font-size:.9rem}
 .empty-state{text-align:center;padding:1.5rem 1rem;background:#F8FAFC;border:1px dashed var(--line);border-radius:12px}
 .empty-state p{margin:0 0 .75rem}
 
