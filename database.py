@@ -2,7 +2,8 @@ import sqlite3, os
 from contextlib import contextmanager
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(os.environ.get("DATA_DIR", os.path.join(BASE, "instance")), "subwatch.db")
+DEFAULT_DATA_DIR = "/tmp/subwatch_data" if os.environ.get("VERCEL") else os.path.join(BASE, "instance")
+DB_PATH = os.path.join(os.environ.get("DATA_DIR", DEFAULT_DATA_DIR), "subwatch.db")
 
 @contextmanager
 def get_db():

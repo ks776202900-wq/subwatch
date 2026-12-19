@@ -28,7 +28,8 @@ from services import (
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "change-me-in-production")
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
-app.config["UPLOAD_FOLDER"] = os.path.join(app.root_path, "static", "images", "logos")
+default_upload = "/tmp/subwatch_logos" if os.environ.get("VERCEL") else os.path.join(app.root_path, "static", "images", "logos")
+app.config["UPLOAD_FOLDER"] = os.environ.get("UPLOAD_DIR", default_upload)
 csrf = CSRFProtect(app)
 CATEGORIES = ["Entertainment", "Music", "Productivity", "Cloud", "Education", "Fitness", "Gaming", "News", "Other"]
 ALLOWED_LOGO_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
