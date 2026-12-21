@@ -45,7 +45,8 @@ def init_db():
             trial_end TEXT DEFAULT '',
             auto_renew INTEGER NOT NULL DEFAULT 0,
             reminder_days INTEGER,
-            expires_on TEXT DEFAULT '');
+            expires_on TEXT DEFAULT '',
+            is_essential INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS custom_categories(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -59,6 +60,13 @@ def init_db():
             paid_on TEXT NOT NULL,
             payment_method TEXT DEFAULT '',
             notes TEXT DEFAULT '');
+        CREATE TABLE IF NOT EXISTS price_history(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            subscription_id INTEGER NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            old_price REAL NOT NULL,
+            new_price REAL NOT NULL,
+            changed_on TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS reminder_settings(
             user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
             renewal_days_before INTEGER NOT NULL DEFAULT 7,
@@ -77,6 +85,7 @@ def init_db():
             ("auto_renew", "ALTER TABLE subscriptions ADD COLUMN auto_renew INTEGER NOT NULL DEFAULT 0"),
             ("reminder_days", "ALTER TABLE subscriptions ADD COLUMN reminder_days INTEGER"),
             ("expires_on", "ALTER TABLE subscriptions ADD COLUMN expires_on TEXT DEFAULT ''"),
+            ("is_essential", "ALTER TABLE subscriptions ADD COLUMN is_essential INTEGER NOT NULL DEFAULT 0"),
         ]
         for col, sql in migrations:
             if col not in cols:

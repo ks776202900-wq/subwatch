@@ -19,8 +19,19 @@
     </span>
   </div>
 
-  {% if alerts.overdue_alerts or alerts.trial_warnings or alerts.expiring_notifications or alerts.renewal_reminders %}
+  {% if alerts.budget_alert or alerts.overdue_alerts or alerts.trial_warnings or alerts.expiring_notifications or alerts.renewal_reminders %}
   <div class="og-feed">
+    {% if alerts.budget_alert %}
+    <div class="feed-group-title">Budget Limit Alert</div>
+    <div class="og-notif overdue">
+      <span class="og-dot overdue"></span>
+      <div class="og-body">
+        <strong>Monthly budget exceeded by ₹{{ '%.2f'|format(alerts.budget_alert.over) }}</strong>
+        <small class="muted">Active spend: ₹{{ '%.2f'|format(alerts.budget_alert.monthly) }} / Target: ₹{{ '%.2f'|format(alerts.budget_alert.budget) }}</small>
+      </div>
+      <a class="btn small" href="{{ url_for('savings') }}">Adjust budget</a>
+    </div>
+    {% endif %}
     {% if alerts.overdue_alerts %}
     <div class="feed-group-title">Overdue Payment Indicators</div>
     {% for item in alerts.overdue_alerts %}

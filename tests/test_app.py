@@ -113,8 +113,10 @@ class SubWatchTestCase(unittest.TestCase):
 
         # Unrelated DB errors should not be masked as duplicate-email errors.
         with database.get_db() as db:
+            db.execute("DROP TABLE price_history")
             db.execute("DROP TABLE payment_history")
             db.execute("DROP TABLE custom_categories")
+            db.execute("DROP TABLE reminder_settings")
             db.execute("DROP TABLE subscriptions")
             db.execute("DROP TABLE users")
         with self.assertRaises(sqlite3.OperationalError):

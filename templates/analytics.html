@@ -4,7 +4,7 @@
 <div class="section-head">
   <div>
     <h2>Analytics &amp; Spending Intelligence</h2>
-    <p class="muted sub-subtitle">Visual breakdown of your category spend, top plans, and 6-month cashflow forecast.</p>
+    <p class="muted sub-subtitle">Complete breakdown of your monthly/yearly spending, category shares, trends, price hikes, and AI health score.</p>
   </div>
   <a class="btn small ghost" href="{{ url_for('dashboard') }}">← Back to Home</a>
 </div>
@@ -12,7 +12,45 @@
 <p id="empty" class="panel muted" hidden>No subscriptions yet. <a href="{{ url_for('subscriptions') }}">Add a subscription</a> to see analytics charts and spending intelligence.</p>
 
 <section id="intel" hidden>
+  <div class="panel health-card" id="healthCard"></div>
   <div class="stats" id="intelCards"></div>
+
+  <div class="dash-grid">
+    <div class="panel">
+      <div class="section-head">
+        <h3>Category % Breakdown</h3>
+        <span class="badge trial">Share of spend</span>
+      </div>
+      <div id="catBreakdown" class="clean-list"></div>
+    </div>
+
+    <div class="panel">
+      <div class="section-head">
+        <h3>Essential vs Non-Essential</h3>
+        <span class="badge upcoming">Priority split</span>
+      </div>
+      <div id="essentialBox"></div>
+    </div>
+  </div>
+
+  <div class="dash-grid">
+    <div class="panel">
+      <div class="section-head">
+        <h3>Most Expensive Ranking</h3>
+        <span class="badge active">Top plans</span>
+      </div>
+      <div id="rankList" class="clean-list"></div>
+    </div>
+
+    <div class="panel">
+      <div class="section-head">
+        <h3>Price Increase History</h3>
+        <span class="badge overdue">Hikes</span>
+      </div>
+      <div id="priceHistoryList" class="clean-list"></div>
+    </div>
+  </div>
+
   <div class="panel insight-panel">
     <h3>Spending Intelligence Insights</h3>
     <ul id="insightList" class="insight-list"></ul>
@@ -34,9 +72,16 @@
     </div>
     <div class="chart-canvas-wrap tall"><canvas id="topChart"></canvas></div>
   </div>
-  <div class="panel wide chart-card">
+  <div class="panel chart-card">
     <div class="section-head">
-      <h3>Payments due, next 6 months</h3>
+      <h3>Monthly spending trends (past 6 months)</h3>
+      <span class="badge active">Recorded payments</span>
+    </div>
+    <div class="chart-canvas-wrap tall"><canvas id="trendChart"></canvas></div>
+  </div>
+  <div class="panel chart-card">
+    <div class="section-head">
+      <h3>Spending forecast (next 6 months)</h3>
       <span class="badge active">6-month forecast</span>
     </div>
     <div class="chart-canvas-wrap tall"><canvas id="monthChart"></canvas></div>
@@ -67,17 +112,84 @@ fetch("/api/analytics").then(r => r.json()).then(d => {
   }
   if (intel) {
     document.getElementById("intel").hidden = false;
+
+    // AI Subscription Health Score
+    const h = intel.ai_health;
+    document.getElementById("healthCard").innerHTML = `
+      <div>
+        <span class="hero-kicker">AI Subscription Health Score</span>
+        <h3>${h.tips[0]}</h3>
+        <small class="muted">${h.tips.slice(1).join(" · ") || "Keep tracking renewals and trials to maintain a high score."}</small>
+      </div>
+      <div class="health-score">
+        <strong>${h.score}</strong><span>/ 100</span>
+        <span class="health-grade">Grade ${h.grade}</span>
+      </div>
+    `;
+
+    // KPI Cards
+    const mc = intel.month_comparison;
+    const yc = intel.yearly_comparison;
+    const mDelta = mc.pct !== null ? `${mc.diff >= 0 ? "▲ +" : "▼ "}₹${mc.diff.toFixed(2)} (${mc.pct}%) vs ${mc.last_month_label}` : `Last month: ₹${mc.last_month_paid.toFixed(2)}`;
     const cards = [
-      {label: "Monthly / Yearly Run Rate", val: `₹${intel.monthly_total.toFixed(2)} / mo`, sub: `₹${intel.yearly_total.toFixed(2)} / yr`, cls: "stat-teal"},
-      {label: "Average per Active Sub", val: `₹${intel.avg_monthly.toFixed(2)}`, sub: `${intel.active_count} active · ${intel.paused_count} paused`, cls: "stat-amber"},
-      {label: "Top Category", val: intel.top_category ? intel.top_category.name : "—", sub: intel.top_category ? `${intel.top_category.pct}% (₹${intel.top_category.amount.toFixed(2)}/mo)` : "No active spend", cls: ""},
-      {label: "Saved from Paused/Cancelled", val: `₹${intel.paused_savings.toFixed(2)} / mo`, sub: `Paid last 30d: ₹${intel.paid_last_30.toFixed(2)}`, cls: "stat-green"}
+      {label: "Total Monthly / Yearly", val: `₹${intel.monthly_total.toFixed(2)} / mo`, sub: `₹${intel.yearly_total.toFixed(2)} / yr · Avg ₹${intel.avg_monthly.toFixed(2)}`, cls: "stat-teal"},
+      {label: "Total Spent Since Joining", val: `₹${intel.paid_all_time.toFixed(2)}`, sub: `${mc.this_month_label}: ₹${mc.this_month_paid.toFixed(2)} · ${mDelta}`, cls: "stat-amber"},
+      {label: "Yearly Comparison", val: `${yc.this_year}: ₹${yc.this_year_paid.toFixed(2)}`, sub: `${yc.last_year}: ₹${yc.last_year_paid.toFixed(2)} · Run rate: ₹${yc.projected_annual_run_rate.toFixed(2)}`, cls: ""},
+      {label: "Cancelled Savings Tracker", val: `₹${intel.cancelled_monthly_savings.toFixed(2)} / mo`, sub: `₹${intel.cancelled_yearly_savings.toFixed(2)} / yr saved · ${intel.cancelled_count} cancelled (${intel.paused_count} paused)`, cls: "stat-green"}
     ];
     document.getElementById("intelCards").innerHTML = cards.map(c =>
       `<div class="panel stat-card ${c.cls}"><span class="muted">${c.label}</span><strong>${c.val}</strong><small class="muted">${c.sub}</small></div>`
     ).join("");
+
+    // Category % Breakdown
+    document.getElementById("catBreakdown").innerHTML = intel.category_breakdown.length
+      ? intel.category_breakdown.map(c => `
+          <div class="clean-row">
+            <div class="row-main"><strong>${c.name}</strong></div>
+            <div class="row-side"><strong>₹${c.amount.toFixed(2)}/mo</strong> <span class="badge trial">${c.pct}%</span></div>
+          </div>`).join("")
+      : `<p class="muted">No active categories yet.</p>`;
+
+    // Essential vs Non-Essential
+    const es = intel.essential_split;
+    document.getElementById("essentialBox").innerHTML = `
+      <div class="mix-bar" aria-label="Essential vs Non-Essential spend">
+        <div class="mix-y" style="width:${es.essential_pct}%"></div>
+        <div class="mix-m" style="width:${es.non_essential_pct}%"></div>
+      </div>
+      <div class="clean-list">
+        <div class="clean-row">
+          <div class="row-main"><i class="dot renewal"></i><strong>Essential (${es.essential_count})</strong></div>
+          <div class="row-side"><strong>₹${es.essential_monthly.toFixed(2)}/mo</strong> <span class="badge active">${es.essential_pct}%</span></div>
+        </div>
+        <div class="clean-row">
+          <div class="row-main"><i class="dot trial"></i><strong>Non-essential (${es.non_essential_count})</strong></div>
+          <div class="row-side"><strong>₹${es.non_essential_monthly.toFixed(2)}/mo</strong> <span class="badge trial">${es.non_essential_pct}%</span></div>
+        </div>
+      </div>
+    `;
+
+    // Most Expensive Ranking
+    document.getElementById("rankList").innerHTML = d.top.length
+      ? d.top.map((t, idx) => `
+          <div class="clean-row">
+            <div class="row-main"><span class="rank-num">${idx + 1}</span><strong>${t.name}</strong></div>
+            <div class="row-side"><strong>₹${t.monthly.toFixed(2)} / mo</strong></div>
+          </div>`).join("")
+      : `<p class="muted">No active subscriptions yet.</p>`;
+
+    // Price Increase History
+    document.getElementById("priceHistoryList").innerHTML = intel.price_increases.length
+      ? intel.price_increases.map(p => `
+          <div class="clean-row overdue">
+            <div class="row-main"><strong>${p.sub_name}</strong> <small class="muted">${p.changed_on}</small></div>
+            <div class="row-side"><span>₹${p.old_price.toFixed(2)} → <strong>₹${p.new_price.toFixed(2)}</strong></span> <span class="badge overdue">+${p.pct}%</span></div>
+          </div>`).join("")
+      : `<p class="muted">No price increases recorded. Editing a subscription's price logs changes here automatically.</p>`;
+
     document.getElementById("insightList").innerHTML = intel.insights.map(txt => `<li>${txt}</li>`).join("");
   }
+
   if (!d.top.length) {
     document.getElementById("charts").style.display = "none";
     return;
@@ -136,6 +248,39 @@ fetch("/api/analytics").then(r => r.json()).then(d => {
       scales: {
         x: { grid: { color: "#F1F5F9" }, ticks: { callback: v => `₹${v}` } },
         y: { grid: { display: false } }
+      }
+    }
+  });
+
+  // Monthly Spending Trends (past 6 months recorded payments)
+  const tCtx = document.getElementById("trendChart").getContext("2d");
+  new Chart(tCtx, {
+    type: "line",
+    data: {
+      labels: intel.monthly_trends.labels,
+      datasets: [{
+        label: "₹ paid",
+        data: intel.monthly_trends.totals,
+        borderColor: "#4F46E5",
+        backgroundColor: "rgba(79,70,229,0.12)",
+        fill: true,
+        borderWidth: 2.5,
+        tension: 0.35,
+        pointRadius: 4,
+        pointBackgroundColor: "#FFFFFF",
+        pointBorderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { ...tooltipTheme, callbacks: { label: ctx => ` Paid: ₹${Number(ctx.raw).toFixed(2)}` } }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, grid: { color: "#F1F5F9" }, ticks: { callback: v => `₹${v}` } }
       }
     }
   });

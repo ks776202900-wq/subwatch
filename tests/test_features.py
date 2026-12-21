@@ -234,3 +234,59 @@ class SubWatchFeaturesTestCase(unittest.TestCase):
         csv_text = csv_resp.get_data(as_text=True)
         self.assertIn("Netflix,Entertainment,649.00", csv_text)
         self.assertIn("Spotify,Music,119.00", csv_text)
+
+    def test_advanced_analytics_price_history_essential_budget_and_ai(self):
+        today = date.today().isoformat()
+        self._add_sub(name="CloudBackup", category="Cloud", price="200", cycle="monthly", next_payment=today, is_essential="1")
+        self._add_sub(name="MovieStream", category="Entertainment", price="500", cycle="monthly", next_payment=today)
+        self._add_sub(name="OldMag", category="News", price="150", cycle="monthly", next_payment=today)
+
+        # Cancel OldMag -> should count in cancelled savings tracker
+        subs_html = self.client.get("/subscriptions").get_data(as_text=True)
+        token = extract_csrf(subs_html)
+        self.client.post("/subscriptions/3/status", data={"csrf_token": token, "status": "cancelled"})
+
+        # Increase CloudBackup price 200 -> 300 -> should log in price_history
+        edit_html = self.client.get("/subscriptions/1/edit").get_data(as_text=True)
+        self.client.post(
+            "/subscriptions/1/edit",
+            data={
+                "csrf_token": extract_csrf(edit_html),
+                "name": "CloudBackup",
+                "category": "Cloud",
+                "price": "300",
+                "cycle": "monthly",
+                "next_payment": today,
+                "is_essential": "1",
+            },
+        )
+
+        # Record a payment to test total spent since joining & monthly trends
+        pay_html = self.client.get("/subscriptions/1/payments").get_data(as_text=True)
+        self.client.post(
+            "/subscriptions/1/payments",
+            data={"csrf_token": extract_csrf(pay_html), "amount": "300", "paid_on": today},
+        )
+
+        # Set budget below current 800/mo -> triggers budget alert in notifications & dashboard
+        sav_html = self.client.get("/savings").get_data(as_text=True)
+        self.client.post("/savings", data={"csrf_token": extract_csrf(sav_html), "monthly_budget": "600"})
+
+        notif_json = self.client.get("/api/notifications").get_json()
+        self.assertTrue(any(it["badge"] == "Budget" for it in notif_json["items"]))
+
+        data = self.client.get("/api/analytics").get_json()
+        intel = data["intelligence"]
+        self.assertAlmostEqual(intel["monthly_total"], 800.0)
+        self.assertAlmostEqual(intel["yearly_total"], 9600.0)
+        self.assertAlmostEqual(intel["cancelled_monthly_savings"], 150.0)
+        self.assertAlmostEqual(intel["cancelled_yearly_savings"], 1800.0)
+        self.assertAlmostEqual(intel["paid_all_time"], 300.0)
+        self.assertEqual(intel["essential_split"]["essential_count"], 1)
+        self.assertEqual(intel["essential_split"]["non_essential_count"], 1)
+        self.assertEqual(len(intel["price_increases"]), 1)
+        self.assertEqual(intel["price_increases"][0]["pct"], 50.0)
+        self.assertTrue(0 <= intel["ai_health"]["score"] <= 100)
+        self.assertIn(intel["ai_health"]["grade"], ("A", "B", "C", "D"))
+        self.assertEqual(len(intel["monthly_trends"]["labels"]), 6)
+        self.assertIn("this_year_paid", intel["yearly_comparison"])

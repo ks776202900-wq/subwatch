@@ -133,7 +133,22 @@ def build_alerts_and_summary(subs, settings: dict, today: date) -> dict:
 
     overdue_alerts = overdue_items if settings.get("overdue_alerts_enabled", 1) else []
     weekly_total = round(sum(item["sub"]["price"] for item in weekly_items), 2)
-    total_alerts = len(overdue_alerts) + len(renewal_reminders) + len(trial_warnings) + len(expiring_notifications)
+    monthly_total = sum(monthly_cost(s) for s in subs if s["status"] == "active")
+    budget = settings.get("monthly_budget")
+    budget_alert = None
+    if budget and monthly_total > budget:
+        budget_alert = {
+            "budget": round(budget, 2),
+            "monthly": round(monthly_total, 2),
+            "over": round(monthly_total - budget, 2),
+        }
+    total_alerts = (
+        len(overdue_alerts)
+        + len(renewal_reminders)
+        + len(trial_warnings)
+        + len(expiring_notifications)
+        + (1 if budget_alert else 0)
+    )
 
     return {
         "overdue_items": overdue_items,
@@ -141,6 +156,7 @@ def build_alerts_and_summary(subs, settings: dict, today: date) -> dict:
         "renewal_reminders": renewal_reminders,
         "trial_warnings": trial_warnings,
         "expiring_notifications": expiring_notifications,
+        "budget_alert": budget_alert,
         "weekly_summary": {
             "enabled": bool(settings.get("weekly_summary_enabled", 1)),
             "items": weekly_items,
@@ -316,15 +332,18 @@ def build_timeline(subs, payments, today: date, horizon_days: int = 60) -> dict:
     return {"upcoming": upcoming, "past": past}
 
 
-def build_spending_intelligence(all_subs, payments, today: date) -> dict:
-    """Compute spending intelligence metrics and actionable insights."""
+def build_spending_intelligence(all_subs, payments, today: date, price_changes=None, budget=None) -> dict:
+    """Compute spending intelligence metrics, comparisons, price history, and AI health score."""
     active = [s for s in all_subs if s["status"] == "active"]
-    inactive = [s for s in all_subs if s["status"] in ("paused", "cancelled")]
+    paused = [s for s in all_subs if s["status"] == "paused"]
+    cancelled = [s for s in all_subs if s["status"] == "cancelled"]
+    inactive = paused + cancelled
 
     monthly_total = sum(monthly_cost(s) for s in active)
     yearly_total = monthly_total * 12
     avg_monthly = (monthly_total / len(active)) if active else 0.0
     paused_savings = sum(monthly_cost(s) for s in inactive)
+    cancelled_monthly_savings = sum(monthly_cost(s) for s in cancelled)
 
     monthly_subs = [s for s in active if s["cycle"] == "monthly"]
     yearly_subs = [s for s in active if s["cycle"] == "yearly"]
@@ -339,15 +358,16 @@ def build_spending_intelligence(all_subs, payments, today: date) -> dict:
     for s in active:
         cats[s["category"]] = cats.get(s["category"], 0.0) + monthly_cost(s)
 
-    top_category = None
-    if cats and monthly_total > 0:
-        top_cat_name = max(cats, key=cats.get)
-        top_cat_amt = cats[top_cat_name]
-        top_category = {
-            "name": top_cat_name,
-            "amount": round(top_cat_amt, 2),
-            "pct": round((top_cat_amt / monthly_total) * 100, 1),
+    category_breakdown = [
+        {
+            "name": k,
+            "amount": round(v, 2),
+            "pct": round((v / monthly_total) * 100, 1) if monthly_total > 0 else 0.0,
         }
+        for k, v in sorted(cats.items(), key=lambda kv: -kv[1])
+    ]
+
+    top_category = category_breakdown[0] if category_breakdown else None
 
     most_expensive = None
     if active:
@@ -359,9 +379,84 @@ def build_spending_intelligence(all_subs, payments, today: date) -> dict:
             "cycle": top_sub["cycle"],
         }
 
+    # Essential vs non-essential classification
+    ess_subs = [s for s in active if "is_essential" in s.keys() and s["is_essential"]]
+    non_ess_subs = [s for s in active if not ("is_essential" in s.keys() and s["is_essential"])]
+    ess_monthly = sum(monthly_cost(s) for s in ess_subs)
+    non_ess_monthly = sum(monthly_cost(s) for s in non_ess_subs)
+    essential_split = {
+        "essential_count": len(ess_subs),
+        "essential_monthly": round(ess_monthly, 2),
+        "essential_pct": round((ess_monthly / monthly_total) * 100, 1) if monthly_total > 0 else 0.0,
+        "non_essential_count": len(non_ess_subs),
+        "non_essential_monthly": round(non_ess_monthly, 2),
+        "non_essential_pct": round((non_ess_monthly / monthly_total) * 100, 1) if monthly_total > 0 else 0.0,
+    }
+
     cutoff_30 = (today - timedelta(days=30)).isoformat()
     paid_last_30 = round(sum(p["amount"] for p in payments if p["paid_on"] >= cutoff_30), 2)
     paid_all_time = round(sum(p["amount"] for p in payments), 2)
+
+    # Monthly spending trends (last 6 months of recorded payments)
+    trend_months = []
+    for i in range(5, -1, -1):
+        m = today.month - 1 - i
+        y = today.year + m // 12
+        mo = m % 12 + 1
+        trend_months.append((y, mo))
+    paid_by_ym = {}
+    paid_by_year = {}
+    for p in payments:
+        pd = parse_date(p["paid_on"])
+        if pd:
+            paid_by_ym[(pd.year, pd.month)] = paid_by_ym.get((pd.year, pd.month), 0.0) + p["amount"]
+            paid_by_year[pd.year] = paid_by_year.get(pd.year, 0.0) + p["amount"]
+
+    monthly_trends = {
+        "labels": [date(y, m, 1).strftime("%b %Y") for y, m in trend_months],
+        "totals": [round(paid_by_ym.get((y, m), 0.0), 2) for y, m in trend_months],
+    }
+
+    # Month-to-month comparison (this month vs last month)
+    this_ym = (today.year, today.month)
+    prev_first = today.replace(day=1) - timedelta(days=1)
+    last_ym = (prev_first.year, prev_first.month)
+    this_m_paid = round(paid_by_ym.get(this_ym, 0.0), 2)
+    last_m_paid = round(paid_by_ym.get(last_ym, 0.0), 2)
+    m_diff = round(this_m_paid - last_m_paid, 2)
+    m_pct = round((m_diff / last_m_paid) * 100, 1) if last_m_paid > 0 else None
+    month_comparison = {
+        "this_month_label": today.strftime("%b %Y"),
+        "this_month_paid": this_m_paid,
+        "last_month_label": prev_first.strftime("%b %Y"),
+        "last_month_paid": last_m_paid,
+        "diff": m_diff,
+        "pct": m_pct,
+    }
+
+    # Yearly spending comparison
+    yearly_comparison = {
+        "this_year": today.year,
+        "this_year_paid": round(paid_by_year.get(today.year, 0.0), 2),
+        "last_year": today.year - 1,
+        "last_year_paid": round(paid_by_year.get(today.year - 1, 0.0), 2),
+        "projected_annual_run_rate": round(yearly_total, 2),
+    }
+
+    # Price increase history
+    price_increases = []
+    for pc in (price_changes or []):
+        if pc["new_price"] > pc["old_price"]:
+            diff = pc["new_price"] - pc["old_price"]
+            pct = round((diff / pc["old_price"]) * 100, 1) if pc["old_price"] > 0 else 0.0
+            price_increases.append({
+                "sub_name": pc["sub_name"],
+                "old_price": round(pc["old_price"], 2),
+                "new_price": round(pc["new_price"], 2),
+                "diff": round(diff, 2),
+                "pct": pct,
+                "changed_on": pc["changed_on"],
+            })
 
     insights = []
     if top_category and top_category["pct"] >= 45:
@@ -383,26 +478,72 @@ def build_spending_intelligence(all_subs, payments, today: date) -> dict:
         insights.append(
             f"{len(overdue)} active subscription(s) are overdue — mark them paid or pause unused ones."
         )
-    if paused_savings > 0:
+    if price_increases:
+        insights.append(
+            f"{len(price_increases)} subscription price increase(s) detected — review whether those plans still deliver value."
+        )
+    if cancelled_monthly_savings > 0:
+        insights.append(
+            f"Cancelled subscriptions are saving you ₹{cancelled_monthly_savings:.2f}/mo (₹{cancelled_monthly_savings*12:.2f}/yr)."
+        )
+    elif paused_savings > 0:
         insights.append(
             f"You are saving ₹{paused_savings:.2f}/mo from {len(inactive)} paused/cancelled subscription(s)."
         )
     if not insights and active:
         insights.append("Your spending is well balanced across categories with no overdue renewals.")
 
+    # AI Subscription Health Score (0-100)
+    score = 100
+    ai_tips = []
+    if budget and monthly_total > budget:
+        score -= 20
+        ai_tips.append(f"Over monthly budget by ₹{monthly_total - budget:.2f} — try simulating cuts in Savings & Budget.")
+    if overdue:
+        score -= min(20, len(overdue) * 10)
+        ai_tips.append(f"Resolve {len(overdue)} overdue payment(s) to keep your renewal schedule accurate.")
+    if non_ess_monthly > ess_monthly and monthly_total > 0 and non_ess_subs:
+        score -= 12
+        ai_tips.append(f"Non-essential plans make up {essential_split['non_essential_pct']}% of your spend (₹{non_ess_monthly:.2f}/mo).")
+    if price_increases:
+        score -= min(10, len(price_increases) * 5)
+        ai_tips.append("Audit recent price hikes to ensure you aren't overpaying.")
+    if len(active_trials) >= 2:
+        score -= 8
+        ai_tips.append("Cancel unwanted free trials before they auto-convert.")
+    if paused_savings > 0:
+        score = min(100, score + 5)
+    score = max(0, min(100, score))
+    grade = "A" if score >= 85 else ("B" if score >= 70 else ("C" if score >= 50 else "D"))
+    if not ai_tips:
+        ai_tips.append("Great discipline! Your subscriptions are within budget, balanced, and up to date.")
+
     return {
         "active_count": len(active),
-        "paused_count": len([s for s in all_subs if s["status"] == "paused"]),
-        "cancelled_count": len([s for s in all_subs if s["status"] == "cancelled"]),
+        "paused_count": len(paused),
+        "cancelled_count": len(cancelled),
         "monthly_total": round(monthly_total, 2),
         "yearly_total": round(yearly_total, 2),
         "avg_monthly": round(avg_monthly, 2),
         "paused_savings": round(paused_savings, 2),
+        "cancelled_monthly_savings": round(cancelled_monthly_savings, 2),
+        "cancelled_yearly_savings": round(cancelled_monthly_savings * 12, 2),
         "cycle_split": cycle_split,
+        "category_breakdown": category_breakdown,
         "top_category": top_category,
         "most_expensive": most_expensive,
+        "essential_split": essential_split,
         "paid_last_30": paid_last_30,
         "paid_all_time": paid_all_time,
+        "monthly_trends": monthly_trends,
+        "month_comparison": month_comparison,
+        "yearly_comparison": yearly_comparison,
+        "price_increases": price_increases,
+        "ai_health": {
+            "score": score,
+            "grade": grade,
+            "tips": ai_tips,
+        },
         "insights": insights,
     }
 
@@ -479,7 +620,31 @@ def navigator_reply(query: str, logged_in: bool = False, summary: dict = None) -
             "actions": [{"label": "Open Reminders", "url": "/reminders"}],
         }
 
-    if _has_any(q, ("spend", "spending", "spent", "monthly spend", "yearly spend", "cost", "analytic", "analytics", "intelligence", "chart", "charts", "breakdown", "save", "saving", "cut", "budget", "expensive", "total", "which category", "top category")):
+    if _has_any(q, ("essential", "non-essential", "priority", "health", "score", "price increase", "hike")):
+        return {
+            "message": "You can classify every subscription as Essential or Non-essential, track price hikes, and check your AI Health Score on Analytics!",
+            "steps": [
+                "Open Subscriptions and toggle 'Essential' under 'Trial, alerts & logo ▾' (or in Edit).",
+                "Open Analytics to see your Essential vs Non-essential split, Price Increase History, and AI Subscription Health Score.",
+            ],
+            "actions": [
+                {"label": "Open Analytics", "url": "/analytics"},
+                {"label": "Manage Subscriptions", "url": "/subscriptions"},
+            ],
+        }
+
+    if _has_any(q, ("budget", "limit", "savings", "export", "csv")):
+        return {
+            "message": "You can set a monthly budget cap, simulate pausing plans, and export your data in Savings & Budget:",
+            "steps": [
+                "Open Savings & Budget from the three-line menu.",
+                "Set your Monthly Budget Guard—SubWatch will alert you whenever active spend exceeds it.",
+                "Check plans in the What-If Savings Simulator to preview monthly & yearly savings before pausing!",
+            ],
+            "actions": [{"label": "Open Savings & Budget", "url": "/savings"}],
+        }
+
+    if _has_any(q, ("spend", "spending", "spent", "monthly spend", "yearly spend", "cost", "analytic", "analytics", "intelligence", "chart", "charts", "breakdown", "save", "saving", "cut", "expensive", "total", "which category", "top category")):
         monthly = summary.get("monthly_total", 0)
         top_cat = summary.get("top_category")
         parts = []

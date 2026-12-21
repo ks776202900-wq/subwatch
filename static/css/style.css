@@ -313,6 +313,12 @@ tbody tr:hover{background:#F8FAFC}
 .help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}
 .help-grid h3{margin-top:0;margin-bottom:.4rem}
 .help-grid p{margin:0 0 .85rem;font-size:.9rem}
+.health-card{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;background:linear-gradient(135deg,#0F172A 0%,#312E81 65%,#0E7490 100%);color:#fff;margin-bottom:1.25rem}
+.health-card h3,.health-card .muted{color:#fff}
+.health-score{display:flex;align-items:baseline;gap:.4rem}
+.health-score strong{font-size:2.4rem;line-height:1}
+.health-grade{background:rgba(255,255,255,.18);padding:.2rem .6rem;border-radius:999px;font-weight:800;font-size:.9rem}
+.rank-num{width:24px;height:24px;border-radius:50%;background:#EEF2FF;color:var(--accent);font-weight:800;font-size:.78rem;display:inline-flex;align-items:center;justify-content:center}
 .empty-state{text-align:center;padding:1.5rem 1rem;background:#F8FAFC;border:1px dashed var(--line);border-radius:12px}
 .empty-state p{margin:0 0 .75rem}
 

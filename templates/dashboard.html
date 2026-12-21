@@ -101,6 +101,18 @@
   </div>
 </section>
 
+{% if alerts.budget_alert %}
+<section class="panel alert-box danger-box">
+  <div class="section-head">
+    <div>
+      <h3>Spending Limit Alert</h3>
+      <small class="muted">Active monthly spend (₹{{ '%.2f'|format(alerts.budget_alert.monthly) }}) is over your ₹{{ '%.2f'|format(alerts.budget_alert.budget) }} budget by <strong>₹{{ '%.2f'|format(alerts.budget_alert.over) }}</strong>.</small>
+    </div>
+    <a class="btn small" href="{{ url_for('savings') }}">Simulate cuts</a>
+  </div>
+</section>
+{% endif %}
+
 {% if alerts.overdue_alerts %}
 <section class="panel alert-box danger-box">
   <div class="section-head">

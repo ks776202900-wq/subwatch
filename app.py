@@ -361,6 +361,7 @@ def _parse_sub_form(form, categories):
     expires_on = form.get("expires_on", "").strip()
     if expires_on and not parse_date(expires_on):
         return None, "Enter a valid expiration date."
+    is_essential = 1 if form.get("is_essential") in ("1", "on", "true", "yes") else 0
     return {
         "name": name,
         "category": category,
@@ -374,6 +375,7 @@ def _parse_sub_form(form, categories):
         "auto_renew": auto_renew,
         "reminder_days": reminder_days,
         "expires_on": expires_on,
+        "is_essential": is_essential,
     }, None
 
 @app.route("/subscriptions/add", methods=["POST"])
@@ -392,11 +394,12 @@ def add_sub():
         db.execute(
             """INSERT INTO subscriptions(
                 user_id,name,category,price,cycle,next_payment,notes,status,logo,payment_method,
-                is_trial,trial_end,auto_renew,reminder_days,expires_on
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                is_trial,trial_end,auto_renew,reminder_days,expires_on,is_essential
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (uid, data["name"], data["category"], data["price"], data["cycle"],
              data["next_payment"], data["notes"], "active", logo, data["payment_method"],
-             data["is_trial"], data["trial_end"], data["auto_renew"], data["reminder_days"], data["expires_on"]),
+             data["is_trial"], data["trial_end"], data["auto_renew"], data["reminder_days"],
+             data["expires_on"], data["is_essential"]),
         )
     flash("Subscription added.", "ok")
     return redirect(url_for("subscriptions"))
@@ -421,14 +424,19 @@ def edit_sub(sid):
                 flash(logo_err, "error")
                 return redirect(url_for("edit_sub", sid=sid))
             logo_to_save = new_logo or s["logo"]
+            if data["price"] != s["price"]:
+                db.execute(
+                    "INSERT INTO price_history(subscription_id,user_id,old_price,new_price,changed_on) VALUES(?,?,?,?,?)",
+                    (sid, uid, s["price"], data["price"], date.today().isoformat()),
+                )
             db.execute(
                 """UPDATE subscriptions SET name=?,category=?,price=?,cycle=?,next_payment=?,
                 notes=?,logo=?,payment_method=?,is_trial=?,trial_end=?,auto_renew=?,
-                reminder_days=?,expires_on=? WHERE id=?""",
+                reminder_days=?,expires_on=?,is_essential=? WHERE id=?""",
                 (data["name"], data["category"], data["price"], data["cycle"],
                  data["next_payment"], data["notes"], logo_to_save, data["payment_method"],
                  data["is_trial"], data["trial_end"], data["auto_renew"],
-                 data["reminder_days"], data["expires_on"], sid),
+                 data["reminder_days"], data["expires_on"], data["is_essential"], sid),
             )
             flash("Changes saved.", "ok")
             return redirect(url_for("subscriptions"))
@@ -616,6 +624,13 @@ def api_analytics():
         roll_forward(db, uid)
         all_subs = db.execute("SELECT * FROM subscriptions WHERE user_id=? ORDER BY next_payment", (uid,)).fetchall()
         payments = db.execute("SELECT * FROM payment_history WHERE user_id=?", (uid,)).fetchall()
+        price_changes = db.execute(
+            """SELECT ph.*, s.name AS sub_name FROM price_history ph
+               JOIN subscriptions s ON s.id = ph.subscription_id
+               WHERE ph.user_id=? ORDER BY ph.changed_on DESC, ph.id DESC""",
+            (uid,),
+        ).fetchall()
+        settings = get_reminder_settings(db, uid)
     subs = [s for s in all_subs if s["status"] == "active"]
     cats, top = {}, []
     for s in subs:
@@ -635,7 +650,9 @@ def api_analytics():
         for i, (y, mo) in enumerate(months):
             if (s["cycle"] == "monthly" and (y, mo) >= (d.year, d.month)) or (s["cycle"] == "yearly" and (d.year, d.month) == (y, mo)):
                 totals[i] += s["price"]
-    intelligence = build_spending_intelligence(all_subs, payments, date.today())
+    intelligence = build_spending_intelligence(
+        all_subs, payments, date.today(), price_changes=price_changes, budget=settings.get("monthly_budget")
+    )
     return jsonify(categories={k: round(v, 2) for k, v in cats.items()}, top=top[:8],
                    months=[date(y, m, 1).strftime("%b %Y") for y, m in months],
                    totals=[round(t, 2) for t in totals],
@@ -676,6 +693,9 @@ def api_notifications():
         settings = get_reminder_settings(db, uid)
     alerts = build_alerts_and_summary(subs, settings, today)
     items = []
+    if alerts.get("budget_alert"):
+        ba = alerts["budget_alert"]
+        items.append({"kind": "overdue", "badge": "Budget", "name": "Monthly Budget Exceeded", "detail": f"₹{ba['monthly']:.2f} / ₹{ba['budget']:.2f} (over by ₹{ba['over']:.2f})"})
     for x in alerts["overdue_alerts"]:
         items.append({"kind": "overdue", "badge": "Overdue", "name": x["sub"]["name"], "detail": f"{x['countdown']['label']} · ₹{x['sub']['price']:.2f}"})
     for x in alerts["trial_warnings"]:

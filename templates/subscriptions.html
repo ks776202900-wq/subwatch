@@ -45,6 +45,7 @@
       <label>Expires on (optional)<input name="expires_on" type="date" value="{{ e.expires_on if e }}"></label>
       <label class="check-row"><input name="is_trial" type="checkbox" value="1" {{ 'checked' if e and e.is_trial }}> Free trial</label>
       <label class="check-row"><input name="auto_renew" type="checkbox" value="1" {{ 'checked' if e and e.auto_renew }}> Auto-renew</label>
+      <label class="check-row"><input name="is_essential" type="checkbox" value="1" {{ 'checked' if e and e.is_essential }}> Essential</label>
     </div>
   </div>
   <div class="form-footer">
@@ -126,6 +127,7 @@
           <div>
             <strong>{{ r.s.name }}</strong>
             <span class="badge {{ r.s.status }}">{{ r.s.status|capitalize }}</span>
+            {% if r.s.is_essential %}<span class="badge trial">Essential</span>{% endif %}
             {% if r.s.status == 'active' and r.days < 0 %}<span class="badge overdue">Overdue</span>{% endif %}
             {% if r.trial %}<span class="badge trial">{{ r.trial.label }}</span>{% endif %}
             {% if r.s.expires_on %}<span class="badge expiring">Expires {{ r.s.expires_on }}</span>{% endif %}
