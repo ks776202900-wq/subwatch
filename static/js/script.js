@@ -2,32 +2,38 @@ document.querySelectorAll("form[data-confirm]").forEach(f =>
   f.addEventListener("submit", e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
 document.querySelectorAll(".flash").forEach(el => setTimeout(() => el.remove(), 6000));
 
-const menuBtn = document.getElementById("menuBtn");
-const navMenu = document.getElementById("navMenu");
-if (menuBtn && navMenu) {
-  const closeMenu = () => {
-    navMenu.hidden = true;
-    menuBtn.setAttribute("aria-expanded", "false");
+// Collapsible desktop sidebar & mobile drawer
+const appShell = document.getElementById("appShell");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const mobileSidebarBtn = document.getElementById("mobileSidebarBtn");
+const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+
+if (appShell) {
+  if (localStorage.getItem("sw_sidebar_collapsed") === "1") {
+    appShell.classList.add("collapsed");
+  }
+  if (sidebarToggle) {
+    sidebarToggle.addEventListener("click", () => {
+      appShell.classList.toggle("collapsed");
+      localStorage.setItem("sw_sidebar_collapsed", appShell.classList.contains("collapsed") ? "1" : "0");
+    });
+  }
+  const setMobileSidebar = open => {
+    appShell.classList.toggle("mobile-open", open);
+    if (sidebarBackdrop) sidebarBackdrop.hidden = !open;
   };
-  menuBtn.addEventListener("click", e => {
-    e.stopPropagation();
-    const np = document.getElementById("notifPanel");
-    if (np && !np.hidden) {
-      np.hidden = true;
-      document.getElementById("notifBtn")?.setAttribute("aria-expanded", "false");
-    }
-    const open = navMenu.hidden;
-    navMenu.hidden = !open;
-    menuBtn.setAttribute("aria-expanded", String(open));
-  });
-  document.addEventListener("click", e => {
-    if (!navMenu.hidden && !navMenu.contains(e.target) && !menuBtn.contains(e.target)) closeMenu();
-  });
+  if (mobileSidebarBtn) {
+    mobileSidebarBtn.addEventListener("click", () => setMobileSidebar(!appShell.classList.contains("mobile-open")));
+  }
+  if (sidebarBackdrop) {
+    sidebarBackdrop.addEventListener("click", () => setMobileSidebar(false));
+  }
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && !navMenu.hidden) closeMenu();
+    if (e.key === "Escape" && appShell.classList.contains("mobile-open")) setMobileSidebar(false);
   });
 }
 
+// Notification Center dropdown
 const notifBtn = document.getElementById("notifBtn");
 const notifPanel = document.getElementById("notifPanel");
 const notifList = document.getElementById("notifList");
@@ -68,10 +74,6 @@ if (notifBtn && notifPanel) {
   };
   notifBtn.addEventListener("click", e => {
     e.stopPropagation();
-    if (navMenu && !navMenu.hidden) {
-      navMenu.hidden = true;
-      menuBtn?.setAttribute("aria-expanded", "false");
-    }
     const open = notifPanel.hidden;
     notifPanel.hidden = !open;
     notifBtn.setAttribute("aria-expanded", String(open));
@@ -148,7 +150,7 @@ if (zunoToggle && zunoDrawer) {
       const data = await res.json();
       appendMsg(data.message, "bot", data.steps, data.actions);
     } catch {
-      appendMsg("Oops, I had trouble connecting. Try clicking one of the links in the top menu!", "bot");
+      appendMsg("Oops, I had trouble connecting. Try clicking one of the links in the sidebar!", "bot");
     }
   };
 
@@ -165,6 +167,7 @@ if (zunoToggle && zunoDrawer) {
   });
 }
 
+// Subscriptions page: inline category + dialog + trial/alerts toggle
 const toggleAddCat = document.getElementById("toggleAddCat");
 const quickAddCat = document.getElementById("quickAddCat");
 if (toggleAddCat && quickAddCat) {
@@ -184,5 +187,16 @@ if (toggleMoreFields && moreFields) {
     moreFields.hidden = !open;
     toggleMoreFields.setAttribute("aria-expanded", String(open));
     toggleMoreFields.textContent = open ? "Hide trial & alerts ▴" : "Trial, alerts & logo ▾";
+  });
+}
+
+const subModal = document.getElementById("subModal");
+const openSubModal = document.getElementById("openSubModal");
+const closeSubModal = document.getElementById("closeSubModal");
+if (subModal && openSubModal) {
+  openSubModal.addEventListener("click", () => subModal.showModal());
+  if (closeSubModal) closeSubModal.addEventListener("click", () => subModal.close());
+  subModal.addEventListener("click", e => {
+    if (e.target === subModal) subModal.close();
   });
 }

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 540" fill="none">
+  <defs>
+    <linearGradient id="wmGrad" x1="160" y1="80" x2="740" y2="460" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.11"/>
+      <stop offset="50%" stop-color="#C084FC" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#6D28D9" stop-opacity="0.09"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Subtle orbital ring behind emblem -->
+  <ellipse cx="450" cy="215" rx="220" ry="72" transform="rotate(-12 450 215)" stroke="url(#wmGrad)" stroke-width="4" stroke-dasharray="10 8"/>
+
+  <!-- Geometric S mark inspired by SubWatch brand logo -->
+  <g transform="translate(382, 118)" fill="url(#wmGrad)">
+    <path d="M68 10C34 10 10 34 10 66v14h24V66c0-18 14-32 34-32h48V10H68z"/>
+    <path d="M68 46c-18 0-32 14-32 32v14h80V68H68c-5 0-8-3-8-8s3-8 8-8h48V46H68z"/>
+    <path d="M22 104v24h48c5 0 8 3 8 8s-3 8-8 8H22v24h48c18 0 32-14 32-32v-14H22z"/>
+    <path d="M104 104v14c0 18-14 32-34 32H22v24h48c34 0 58-24 58-56v-14h-24z"/>
+  </g>
+
+  <!-- Subtle sparkle accents -->
+  <path d="M250 155l6 16 16 6-16 6-6 16-6-16-16-6 16-6z" fill="url(#wmGrad)"/>
+  <path d="M645 140l8 20 20 8-20 8-8 20-8-20-20-8 20-8z" fill="url(#wmGrad)"/>
+  <path d="M675 245l5 12 12 5-12 5-5 12-5-12-12-5 12-5z" fill="url(#wmGrad)"/>
+
+  <!-- Watermark wordmark -->
+  <text x="450" y="378" text-anchor="middle" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="82" font-weight="800" letter-spacing="-2" fill="url(#wmGrad)">SubWatch</text>
+
+  <!-- Tagline with flanking hairlines -->
+  <line x1="210" y1="418" x2="325" y2="418" stroke="url(#wmGrad)" stroke-width="1.5"/>
+  <text x="450" y="423" text-anchor="middle" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="16" font-weight="700" letter-spacing="6" fill="url(#wmGrad)">TRACK  •  ALERT  •  SAVE</text>
+  <line x1="575" y1="418" x2="690" y2="418" stroke="url(#wmGrad)" stroke-width="1.5"/>
+</svg>

@@ -5,99 +5,30 @@
   <div>
     <span class="hero-kicker">Overview</span>
     <h2>Hi {{ session.name }}, here is your spending</h2>
-    <p class="hero-sub">Track active plans, catch upcoming renewals, and stay ahead of trials.</p>
+    <p class="hero-sub">Track active plans, catch upcoming renewals, and stay ahead of free trials.</p>
   </div>
   <div class="dash-actions">
     <a class="btn hero-primary" href="{{ url_for('subscriptions') }}">+ Add subscription</a>
     <a class="btn hero-ghost" href="{{ url_for('calendar_view') }}">Calendar</a>
+    <a class="btn hero-ghost" href="{{ url_for('analytics') }}">Analytics</a>
   </div>
 </section>
 
 <section class="stats dash-stats">
   <div class="panel stat-card stat-teal">
-    <span class="muted">Active subscriptions</span>
-    <strong>{{ count }}</strong>
-    <small class="muted">{{ intel.paused_count }} paused · {{ intel.cancelled_count }} cancelled (not billed)</small>
-  </div>
-  <div class="panel stat-card stat-amber">
-    <span class="muted">Monthly spend</span>
+    <span class="muted">Monthly spending</span>
     <strong>₹{{ '%.2f'|format(monthly) }}</strong>
     <small class="muted">Includes 1/12th of yearly plans · Avg ₹{{ '%.2f'|format(intel.avg_monthly) }}/sub</small>
   </div>
-  <div class="panel stat-card stat-green">
-    <span class="muted">Yearly projection</span>
+  <div class="panel stat-card stat-amber">
+    <span class="muted">Yearly spending</span>
     <strong>₹{{ '%.2f'|format(yearly) }}</strong>
-    <small class="muted">Estimated 12-month total · Saving ₹{{ '%.2f'|format(intel.paused_savings) }}/mo from
-      paused</small>
+    <small class="muted">Saving ₹{{ '%.2f'|format(intel.paused_savings) }}/mo from paused plans</small>
   </div>
-</section>
-
-<section class="adv-row">
-  <div class="panel spotlight-card">
-    <div class="section-head">
-      <div>
-        <h3>Next Renewal Spotlight</h3>
-        <small class="muted">The very next bill or trial due on your account.</small>
-      </div>
-      {% if next_renewal %}
-      <span class="badge {{ 'overdue' if next_renewal.days < 0 else ('trial' if next_renewal.trial else 'active') }}">
-        {{ next_renewal.countdown.label }}
-      </span>
-      {% endif %}
-    </div>
-    {% if next_renewal %}
-    <div class="spotlight-body">
-      <div>
-        <div class="spotlight-name">{{ next_renewal.sub.name }}</div>
-        <div class="muted">{{ next_renewal.sub.category }} · {{ next_renewal.sub.cycle|capitalize }} · {{
-          next_renewal.sub.next_payment }}</div>
-        {% if next_renewal.days >= 0 %}
-        <div class="live-timer" data-target-date="{{ next_renewal.sub.next_payment }}">
-          <span class="muted">Live countdown:</span> <strong class="timer-val">--d --h --m --s</strong>
-        </div>
-        {% endif %}
-      </div>
-      <div class="spotlight-right">
-        <strong class="spotlight-price">₹{{ '%.2f'|format(next_renewal.sub.price) }}</strong>
-        {% if next_renewal.days <= 0 %} <form method="post"
-          action="{{ url_for('mark_sub_paid', sid=next_renewal.sub.id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn small" type="submit">Mark paid</button>
-          </form>
-          {% endif %}
-      </div>
-    </div>
-    {% else %}
-    <p class="muted">No upcoming renewals in the next 30 days.</p>
-    {% endif %}
-  </div>
-
-  <div class="panel">
-    <div class="section-head">
-      <div>
-        <h3>Billing Cycle &amp; Spending Mix</h3>
-        <small class="muted">Compare monthly plans vs. annual plans (per month).</small>
-      </div>
-      {% if intel.top_category %}
-      <span class="badge upcoming">Top: {{ intel.top_category.name }} ({{ intel.top_category.pct }}%)</span>
-      {% endif %}
-    </div>
-    {% set total_mix = intel.cycle_split.monthly_spend + intel.cycle_split.yearly_spend %}
-    {% set m_pct = ((intel.cycle_split.monthly_spend / total_mix) * 100)|round(1) if total_mix > 0 else 0 %}
-    {% set y_pct = (100 - m_pct)|round(1) if total_mix > 0 else 0 %}
-    <div class="mix-bar" aria-label="Monthly vs Yearly spend split">
-      <div class="mix-m" style="width: {{ m_pct }}%"></div>
-      <div class="mix-y" style="width: {{ y_pct }}%"></div>
-    </div>
-    <div class="mix-legend">
-      <span class="leg-item"><i class="dot trial"></i>Monthly ({{ intel.cycle_split.monthly_count }}): <strong>₹{{
-          '%.2f'|format(intel.cycle_split.monthly_spend) }}/mo</strong></span>
-      <span class="leg-item"><i class="dot renewal"></i>Yearly ({{ intel.cycle_split.yearly_count }}): <strong>₹{{
-          '%.2f'|format(intel.cycle_split.yearly_spend) }}/mo</strong></span>
-    </div>
-    {% if intel.insights %}
-    <p class="intel-tip">{{ intel.insights[0] }}</p>
-    {% endif %}
+  <div class="panel stat-card stat-green">
+    <span class="muted">Active subscriptions</span>
+    <strong>{{ count }}</strong>
+    <small class="muted">{{ intel.paused_count }} paused · {{ intel.cancelled_count }} cancelled</small>
   </div>
 </section>
 
@@ -144,7 +75,7 @@
 <section class="panel alert-box warn-box">
   <div class="section-head">
     <h3>Trial &amp; Expiry Warnings</h3>
-    <a class="btn small ghost" href="{{ url_for('reminders') }}">All reminders</a>
+    <a class="btn small ghost" href="{{ url_for('notifications') }}">All notifications</a>
   </div>
   <div class="clean-list">
     {% for tw in alerts.trial_warnings %}
@@ -154,8 +85,7 @@
         <span class="badge trial">{{ tw.trial.label }}</span>
       </div>
       <div class="row-side">
-        <span class="muted">Ends {{ tw.trial.date }} · converts to ₹{{ '%.2f'|format(tw.sub.price) }}/{{ 'mo' if
-          tw.sub.cycle == 'monthly' else 'yr' }}</span>
+        <span class="muted">Ends {{ tw.trial.date }} · converts to ₹{{ '%.2f'|format(tw.sub.price) }}/{{ 'mo' if tw.sub.cycle == 'monthly' else 'yr' }}</span>
       </div>
     </div>
     {% endfor %}
@@ -174,13 +104,83 @@
 </section>
 {% endif %}
 
+<section class="adv-row">
+  <div class="panel spotlight-card">
+    <div class="section-head">
+      <div>
+        <h3>Next Renewal Spotlight</h3>
+        <small class="muted">The soonest bill or trial due on your account.</small>
+      </div>
+      {% if next_renewal %}
+      <span class="badge {{ 'overdue' if next_renewal.days < 0 else ('trial' if next_renewal.trial else 'active') }}">
+        {{ next_renewal.countdown.label }}
+      </span>
+      {% endif %}
+    </div>
+    {% if next_renewal %}
+    <div class="spotlight-body">
+      <div>
+        <div class="spotlight-name">{{ next_renewal.sub.name }}</div>
+        <div class="muted">{{ next_renewal.sub.category }} · {{ next_renewal.sub.cycle|capitalize }} · {{ next_renewal.sub.next_payment }}</div>
+        {% if next_renewal.days >= 0 %}
+        <div class="live-timer" data-target-date="{{ next_renewal.sub.next_payment }}">
+          <span class="muted">Live countdown:</span> <strong class="timer-val">--d --h --m --s</strong>
+        </div>
+        {% endif %}
+      </div>
+      <div class="spotlight-right">
+        <strong class="spotlight-price">₹{{ '%.2f'|format(next_renewal.sub.price) }}</strong>
+        {% if next_renewal.days <= 0 %}
+        <form method="post" action="{{ url_for('mark_sub_paid', sid=next_renewal.sub.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn small" type="submit">Mark paid</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p class="muted">No upcoming renewals in the next 30 days.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <div class="section-head">
+      <div>
+        <h3>Subscription Category Breakdown</h3>
+        <small class="muted">Share of monthly spend across active categories.</small>
+      </div>
+      {% if intel.top_category %}
+      <span class="badge upcoming">Top: {{ intel.top_category.name }} ({{ intel.top_category.pct }}%)</span>
+      {% endif %}
+    </div>
+    {% if intel.category_breakdown %}
+    <div class="cat-bars">
+      {% for cb in intel.category_breakdown[:5] %}
+      <div class="cat-bar-item">
+        <div class="cat-bar-meta">
+          <strong>{{ cb.name }}</strong>
+          <span class="muted">₹{{ '%.2f'|format(cb.amount) }}/mo ({{ cb.pct }}%)</span>
+        </div>
+        <div class="cat-track"><div class="cat-fill" style="width:{{ cb.pct }}%"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p class="muted">Add a subscription to see your category breakdown.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
 <div class="dash-grid">
   {% if alerts.weekly_summary.enabled %}
   <section class="panel">
     <div class="section-head">
       <h3>Weekly upcoming-payment summary</h3>
-      <span class="badge upcoming">{{ alerts.weekly_summary.count }} due · ₹{{
-        '%.2f'|format(alerts.weekly_summary.total) }}</span>
+      <span class="badge upcoming">{{ alerts.weekly_summary.count }} due · ₹{{ '%.2f'|format(alerts.weekly_summary.total) }}</span>
     </div>
     {% if alerts.weekly_summary['items'] %}
     <div class="clean-list">
@@ -218,8 +218,9 @@
     {% if upcoming %}
     <div class="clean-list" id="upcomingList">
       {% for u in upcoming %}
-      <div class="clean-row {{ 'overdue' if u.days < 0 else ('soon' if u.days <= 7) }}" data-days="{{ u.days }}"
-        data-trial="{{ '1' if u.trial else '0' }}">
+      <div class="clean-row {{ 'overdue' if u.days < 0 else ('soon' if u.days <= 7) }}"
+           data-days="{{ u.days }}"
+           data-trial="{{ '1' if u.trial else '0' }}">
         <div class="row-main">
           <strong>{{ u.sub.name }}</strong>
           <small class="muted">{{ u.sub.category }}</small>
@@ -231,11 +232,12 @@
             <strong class="{{ 'text-danger' if u.days < 0 }}">{{ u.countdown.label }}</strong>
             <small class="muted">({{ u.sub.next_payment }})</small>
           </span>
-          {% if u.days <= 0 %} <form method="post" action="{{ url_for('mark_sub_paid', sid=u.sub.id) }}">
+          {% if u.days <= 0 %}
+          <form method="post" action="{{ url_for('mark_sub_paid', sid=u.sub.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn small" type="submit">Mark paid</button>
-            </form>
-            {% endif %}
+          </form>
+          {% endif %}
         </div>
       </div>
       {% endfor %}
@@ -248,41 +250,132 @@
     {% endif %}
   </section>
 </div>
+
+<div class="dash-grid">
+  <section class="panel">
+    <div class="section-head">
+      <div>
+        <h3>Interactive Spending Analytics</h3>
+        <small class="muted">6-month payment forecast across your active plans.</small>
+      </div>
+      <a class="btn small ghost" href="{{ url_for('analytics') }}">Full analytics →</a>
+    </div>
+    <div id="dashChartSkeleton" class="skeleton-box">
+      <div class="skeleton sk-bar"></div>
+      <div class="skeleton sk-bar short"></div>
+      <div class="skeleton sk-bar"></div>
+    </div>
+    <div class="chart-canvas-wrap" id="dashChartWrap" hidden><canvas id="dashForecastChart"></canvas></div>
+    <p id="dashChartEmpty" class="muted" hidden>Add a subscription to view your spending forecast.</p>
+  </section>
+
+  <section class="panel">
+    <div class="section-head">
+      <div>
+        <h3>Recently Added Subscriptions</h3>
+        <small class="muted">Your latest tracked plans and quick actions.</small>
+      </div>
+      <a class="btn small ghost" href="{{ url_for('subscriptions') }}">View all →</a>
+    </div>
+    {% if recent_subs %}
+    <div class="clean-list">
+      {% for rs in recent_subs %}
+      <div class="clean-row">
+        <div class="row-main">
+          {% if rs.logo %}
+          <img class="sub-logo" src="{{ url_for('static', filename='images/logos/' ~ rs.logo) }}" alt="{{ rs.name }}">
+          {% else %}
+          <span class="sub-avatar">{{ rs.name[0]|upper }}</span>
+          {% endif %}
+          <div>
+            <strong>{{ rs.name }}</strong>
+            <span class="badge {{ rs.status }}">{{ rs.status|capitalize }}</span>
+            <br><small class="muted">{{ rs.category }} · Next: {{ rs.next_payment }}</small>
+          </div>
+        </div>
+        <div class="row-side actions">
+          <strong>₹{{ '%.2f'|format(rs.price) }}/{{ 'mo' if rs.cycle == 'monthly' else 'yr' }}</strong>
+          <a class="btn small ghost" href="{{ url_for('edit_sub', sid=rs.id) }}">Edit</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p class="muted">No subscriptions added yet.</p>
+      <a class="btn small" href="{{ url_for('subscriptions') }}">Add your first plan</a>
+    </div>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}
 {% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
-  // Live countdown timer for Next Renewal Spotlight
-  document.querySelectorAll(".live-timer[data-target-date]").forEach(el => {
-    const target = new Date(el.dataset.targetDate + "T23:59:59").getTime();
-    const out = el.querySelector(".timer-val");
-    const tick = () => {
-      const diff = Math.max(0, target - Date.now());
-      const d = Math.floor(diff / 86400000);
-      const h = Math.floor((diff % 86400000) / 3600000);
-      const m = Math.floor((diff % 3600000) / 60000);
-      const s = Math.floor((diff % 60000) / 1000);
-      out.textContent = `${d}d ${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
-    };
-    tick();
-    setInterval(tick, 1000);
-  });
+// Live countdown timer for Next Renewal Spotlight
+document.querySelectorAll(".live-timer[data-target-date]").forEach(el => {
+  const target = new Date(el.dataset.targetDate + "T23:59:59").getTime();
+  const out = el.querySelector(".timer-val");
+  const tick = () => {
+    const diff = Math.max(0, target - Date.now());
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    out.textContent = `${d}d ${String(h).padStart(2,"0")}h ${String(m).padStart(2,"0")}m ${String(s).padStart(2,"0")}s`;
+  };
+  tick();
+  setInterval(tick, 1000);
+});
 
-  // Interactive quick-filter tabs on Upcoming Renewals
-  document.querySelectorAll(".tab-btn[data-filter]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      const mode = btn.dataset.filter;
-      document.querySelectorAll("#upcomingList .clean-row").forEach(row => {
-        const days = parseInt(row.dataset.days, 10);
-        const isTrial = row.dataset.trial === "1";
-        let show = true;
-        if (mode === "week") show = days >= 0 && days <= 7;
-        else if (mode === "trial") show = isTrial;
-        else if (mode === "overdue") show = days < 0;
-        row.style.display = show ? "flex" : "none";
-      });
+// Interactive quick-filter tabs on Upcoming Renewals
+document.querySelectorAll(".tab-btn[data-filter]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const mode = btn.dataset.filter;
+    document.querySelectorAll("#upcomingList .clean-row").forEach(row => {
+      const days = parseInt(row.dataset.days, 10);
+      const isTrial = row.dataset.trial === "1";
+      let show = true;
+      if (mode === "week") show = days >= 0 && days <= 7;
+      else if (mode === "trial") show = isTrial;
+      else if (mode === "overdue") show = days < 0;
+      row.style.display = show ? "flex" : "none";
     });
   });
+});
+
+// Interactive spending forecast chart with loading skeleton
+fetch("/api/analytics").then(r => r.json()).then(d => {
+  const sk = document.getElementById("dashChartSkeleton");
+  const wrap = document.getElementById("dashChartWrap");
+  const empty = document.getElementById("dashChartEmpty");
+  if (sk) sk.hidden = true;
+  if (!d.top.length) {
+    if (empty) empty.hidden = false;
+    return;
+  }
+  if (wrap) wrap.hidden = false;
+  Chart.defaults.font.family = '"Plus Jakarta Sans", system-ui, sans-serif';
+  Chart.defaults.color = "#64607A";
+  const ctx = document.getElementById("dashForecastChart").getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, 0, 220);
+  grad.addColorStop(0, "#6D28D9");
+  grad.addColorStop(1, "#A78BFA");
+  new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: d.months,
+      datasets: [{ label: "₹ due", data: d.totals, backgroundColor: grad, borderRadius: 8, maxBarThickness: 42 }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: "#18132B", padding: 10, cornerRadius: 10 } },
+      scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: "#F1EEF9" }, ticks: { callback: v => `₹${v}` } } }
+    }
+  });
+});
 </script>
 {% endblock %}

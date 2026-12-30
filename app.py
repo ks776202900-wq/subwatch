@@ -193,12 +193,13 @@ def dashboard():
     with get_db() as db:
         roll_forward(db, uid)
         all_subs = db.execute("SELECT * FROM subscriptions WHERE user_id=? ORDER BY next_payment", (uid,)).fetchall()
+        recent_subs = db.execute("SELECT * FROM subscriptions WHERE user_id=? ORDER BY id DESC LIMIT 4", (uid,)).fetchall()
         payments = db.execute("SELECT * FROM payment_history WHERE user_id=?", (uid,)).fetchall()
         settings = get_reminder_settings(db, uid)
     active_subs = [s for s in all_subs if s["status"] == "active"]
     monthly = sum(monthly_cost(s) for s in active_subs)
     alerts = build_alerts_and_summary(all_subs, settings, today)
-    intel = build_spending_intelligence(all_subs, payments, today)
+    intel = build_spending_intelligence(all_subs, payments, today, budget=settings.get("monthly_budget"))
     upcoming = []
     for s in active_subs:
         d = datetime.strptime(s["next_payment"], "%Y-%m-%d").date()
@@ -216,6 +217,7 @@ def dashboard():
         monthly=monthly,
         yearly=monthly * 12,
         upcoming=upcoming,
+        recent_subs=recent_subs,
         alerts=alerts,
         settings=settings,
         intel=intel,

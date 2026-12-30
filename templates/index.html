@@ -1,20 +1,160 @@
 {% extends "base.html" %}
+{% block title %}SubWatch · Smart Subscription &amp; Renewal Management{% endblock %}
 {% block content %}
-<section class="hero">
-  <h1>Know what you pay for, before it renews.</h1>
-  <p>SubWatch keeps every subscription, price, and renewal date in one place, so nothing charges you by surprise.</p>
-  {% if session.user_id %}
-  <a class="btn" href="{{ url_for('dashboard') }}">Go to Dashboard</a>
-  {% else %}
-  <a class="btn" href="{{ url_for('register') }}">Start tracking free</a>
-  {% endif %}
-  <div class="ticker" aria-hidden="true">
-    <span>Streaming</span><span>Music</span><span>Cloud storage</span><span>Software</span><span>News</span><span>Fitness</span>
+<section class="land-hero">
+  <div class="land-hero-copy">
+    <span class="land-pill">✦ Smart Subscription &amp; Renewal Intelligence</span>
+    <h1>Know what you pay for, before it renews.</h1>
+    <p class="land-lead">SubWatch brings every recurring plan, free trial, renewal countdown, and spending insight into one calm fintech workspace—so nothing charges you by surprise.</p>
+    <div class="land-ctas">
+      {% if session.user_id %}
+      <a class="btn" href="{{ url_for('dashboard') }}">Go to Dashboard →</a>
+      {% else %}
+      <a class="btn" href="{{ url_for('register') }}">Start tracking free →</a>
+      <a class="btn ghost" href="{{ url_for('login') }}">Log in</a>
+      {% endif %}
+    </div>
+    <div class="land-trust">
+      <span>✓ Free trial expiry alerts</span>
+      <span>✓ Renewal calendar &amp; timeline</span>
+      <span>✓ Zuno AI built-in</span>
+    </div>
+  </div>
+
+  <div class="land-preview" aria-label="SubWatch dashboard preview">
+    <div class="preview-chrome">
+      <span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span>
+      <small>app.subwatch.in/dashboard</small>
+    </div>
+    <div class="preview-body">
+      <div class="preview-kpis">
+        <div class="pv-kpi">
+          <small>Monthly spend</small>
+          <strong>₹2,148</strong>
+          <span class="pv-tag ok">Within budget</span>
+        </div>
+        <div class="pv-kpi">
+          <small>Yearly run rate</small>
+          <strong>₹25,776</strong>
+          <span class="pv-tag">6 active plans</span>
+        </div>
+        <div class="pv-kpi">
+          <small>AI Health Score</small>
+          <strong>92 / 100</strong>
+          <span class="pv-tag lav">Grade A</span>
+        </div>
+      </div>
+      <div class="preview-list">
+        <div class="pv-row">
+          <span class="pv-ico lav">N</span>
+          <div><strong>Netflix Premium</strong><small>Entertainment · Renews in 2 days</small></div>
+          <strong>₹649</strong>
+        </div>
+        <div class="pv-row">
+          <span class="pv-ico amb">F</span>
+          <div><strong>Figma Pro</strong><small>Free trial · Ends tomorrow</small></div>
+          <span class="badge trial">Trial</span>
+        </div>
+        <div class="pv-row">
+          <span class="pv-ico em">S</span>
+          <div><strong>Spotify Duo</strong><small>Music · Renews in 9 days</small></div>
+          <strong>₹149</strong>
+        </div>
+      </div>
+      <div class="preview-bar-wrap">
+        <div class="pv-bar-head"><small>Budget Guard</small><small>₹2,148 / ₹3,000</small></div>
+        <div class="pv-bar"><div style="width:71%"></div></div>
+      </div>
+    </div>
   </div>
 </section>
-<section class="grid3">
-  <div class="panel"><h3>See your total</h3><p>Monthly and yearly spend, calculated for you.</p></div>
-  <div class="panel"><h3>Catch renewals</h3><p>Upcoming payments are flagged 30 days ahead.</p></div>
-  <div class="panel"><h3>Find what to cut</h3><p>Charts show which categories cost the most.</p></div>
+
+<section id="features" class="land-section">
+  <div class="land-sec-head">
+    <span class="land-pill">Features</span>
+    <h2>Everything you need to master recurring spend</h2>
+    <p class="muted">Designed for clarity—from automatic renewal countdowns to AI-powered spending health.</p>
+  </div>
+  <div class="land-grid3">
+    <div class="panel land-card">
+      <div class="land-ico">⏱</div>
+      <h3>Live Renewal Countdowns</h3>
+      <p class="muted">Automatic countdowns to every next payment, with overdue indicators and 1-click Mark Paid.</p>
+    </div>
+    <div class="panel land-card">
+      <div class="land-ico">🧪</div>
+      <h3>Free Trial Guards</h3>
+      <p class="muted">Track trial end dates and get early expiry warnings before a free trial converts to paid.</p>
+    </div>
+    <div class="panel land-card">
+      <div class="land-ico">📅</div>
+      <h3>Interactive Calendar</h3>
+      <p class="muted">See every renewal, trial ending, and expiration across any month—click any day to inspect.</p>
+    </div>
+    <div class="panel land-card">
+      <div class="land-ico">📊</div>
+      <h3>Spending Intelligence</h3>
+      <p class="muted">Category percentages, essential vs. non-essential split, price hike history, and 6-month forecasts.</p>
+    </div>
+    <div class="panel land-card">
+      <div class="land-ico">🛡️</div>
+      <h3>Savings &amp; Budget Guard</h3>
+      <p class="muted">Set a monthly spending limit, simulate pausing plans to preview savings, and export CSV anytime.</p>
+    </div>
+    <div class="panel land-card">
+      <div class="land-ico">✦</div>
+      <h3>Zuno AI Navigator</h3>
+      <p class="muted">Your friendly built-in assistant that guides you step-by-step to any feature or insight.</p>
+    </div>
+  </div>
 </section>
+
+<section id="benefits" class="land-section">
+  <div class="panel land-benefits">
+    <div class="land-sec-head">
+      <span class="land-pill">Why SubWatch</span>
+      <h2>Built for calm, effortless control</h2>
+    </div>
+    <div class="guide-steps">
+      <div class="guide-step">
+        <span class="step-num">1</span>
+        <div>
+          <strong>Add plans in seconds</strong>
+          <p class="muted">Log subscriptions with custom categories, logos, payment nicknames, and trial dates.</p>
+        </div>
+      </div>
+      <div class="guide-step">
+        <span class="step-num">2</span>
+        <div>
+          <strong>Never miss a deadline</strong>
+          <p class="muted">Customize lead days for renewals, trials, and weekly summaries in Reminder Settings.</p>
+        </div>
+      </div>
+      <div class="guide-step">
+        <span class="step-num">3</span>
+        <div>
+          <strong>Keep more every month</strong>
+          <p class="muted">Spot price hikes, pause unused plans, and watch your cancelled savings grow.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="land-footer">
+  <div class="footer-brand">
+    <a class="brand" href="{{ url_for('index') }}">
+      <img class="brand-logo" src="{{ url_for('static', filename='images/brand-logo.png') }}" alt="SubWatch logo" width="28" height="28">
+      <span>SubWatch</span>
+    </a>
+    <p class="muted">Subscription &amp; renewal intelligence for modern personal finance.</p>
+  </div>
+  <div class="footer-links">
+    <a href="#features">Features</a>
+    <a href="#benefits">Benefits</a>
+    <a href="{{ url_for('login') }}">Log in</a>
+    <a href="{{ url_for('register') }}">Sign up</a>
+  </div>
+  <div class="footer-copy muted">© 2026 SubWatch. All rights reserved.</div>
+</footer>
 {% endblock %}
